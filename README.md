@@ -4,7 +4,7 @@
 
 [打开画廊](https://gvd20.github.io/daily-scene-atlas/) · [第 001 期：正午未至，罗马万神殿](https://gvd20.github.io/daily-scene-atlas/?scene=2026-12-15-pantheon) · [第 002 期：云海观测站](https://gvd20.github.io/daily-scene-atlas/?scene=2026-12-15-cloud-sea-observatory)
 
-从画廊选择一期进入。场景默认沿镜头路线漫游。拖动环顾，滚轮前后移动，按住 Shift 拖动可平移；也可以用 WASD 行走，Q / E 降低或升高视点。手机像看地图：单指平移，双指围绕指间位置旋转、缩放。系统设置了减弱动态效果时从静止机位开始；WebGL 2 不可用时显示原始渲染静帧。
+首页只展示 Blender 静帧，标题和作品墙之间用一张 AO 白模随滚动过渡。打开作品才载入 3D。万神殿用第一人称走看，脚下保持同一层地面；云海观测站围绕固定主体旋转、缩放，不会平移到云下。每个作品的操作图标都能打开本期说明。系统减弱动态时，白模不随滚动偏移，三维场景从静止机位开始；WebGL 2 不可用时显示渲染静帧。
 
 ## 作品与参考
 
@@ -25,6 +25,7 @@
 
 ```sh
 python3 tools/validate.py
+node tools/test-camera.mjs  # 可选：检查相机限制
 python3 -m http.server 8080 --bind 127.0.0.1
 ```
 

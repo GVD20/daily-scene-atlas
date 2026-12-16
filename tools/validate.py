@@ -33,6 +33,61 @@ def glb(path):
     check(0<tris<=650000 and len(prims)<=150,'Geometry exceeds budget')
     check(n<12_000_000,'GLB exceeds budget')
     return f"{tris:,} tris · {len(prims)} primitives · {len(g.get('images',[]))} maps · {n/1e6:.2f} MB"
+def sequence(v,n):
+    return isinstance(v,list) and len(v)==n and all(isinstance(x,(int,float)) and not isinstance(x,bool) and math.isfinite(x) for x in v)
+def ordered(v,lo,hi,allow_equal=False):
+    return sequence(v,2) and lo<=v[0]<=v[1]<=hi and (allow_equal or v[0]<v[1])
+def camera(cam):
+    check(5<=cam['duration']<=300 and all(20<=cam[k]<=120 for k in ('fov','mobileFov')),'Invalid duration/FOV')
+    cfg=cam['controls'];mode=cfg['mode']
+    check(mode in {'walk','orbit','map','look'},'Choose walk, orbit, map or look')
+    check(.05<=cfg.get('speed',1)<=10,'Invalid control speed')
+    keys=cam['keys']
+    check(len(keys)>=4 and all(sequence(k,3 if mode=='orbit' else 5) for k in keys),'Invalid camera key shape')
+    yaw=cfg.get('yaw');pitch=cfg.get('pitch',[-87.9,87.9])
+    if yaw:check(ordered(yaw,-360,360) and yaw[1]-yaw[0]<=360,'Invalid yaw window')
+    check(ordered(pitch,-88,88),'Invalid pitch window')
+    if mode=='orbit':
+        pivot=cfg.get('target');distance=cfg.get('distance')
+        check(sequence(pivot,3) and ordered(distance,.1,1000),'Orbit requires a target and positive range')
+        for key in keys:
+            x,y,z=(a-b for a,b in zip(key,pivot))
+            dist=math.dist(key,pivot)
+            tilt=-math.degrees(math.atan2(y,math.hypot(x,z)))
+            az=-math.degrees(math.atan2(x,z))
+            if yaw:az=(az-sum(yaw)/2+180)%360-180+sum(yaw)/2
+            check(distance[0]<=dist<=distance[1] and pitch[0]<=tilt<=pitch[1] and (not yaw or yaw[0]<=az<=yaw[1]),'Orbit camera key outside allowed sector')
+        return
+    if mode=='look':
+        pivot=cfg.get('position',keys[0][:3])
+        check(sequence(pivot,3) and all(k[:3]==pivot for k in keys),'Fixed-look keys must share the same position')
+    else:
+        b=cam.get('bounds',{})
+        check(ordered(b.get('height'),-1000,1000,True) and ('radius' in b or 'box' in b),'Need a motion volume')
+        check(not ('box' in b and 'radius' in b),'Choose exactly one shape for motion volume')
+        if 'radius' in b:check(0<b['radius']<=1500 and sequence(b.get('center',[0,0]),2),'Invalid radius or centre')
+        if 'box' in b:check(sequence(b['box'],4) and b['box'][0]<b['box'][1] and b['box'][2]<b['box'][3],'Invalid movement box')
+        if mode=='walk':check(b['height'][0]==b['height'][1],'Walk is flat: use a single eye height')
+        if mode=='map':
+            near,depth,far=(cam.get(k,d) for k,d in [('anchorNear',1),('anchorDepth',11),('anchorFar',40)])
+            check(.1<=near<=depth<=far<=1000,'Invalid pick range')
+        for x,y,z,_,_ in keys:
+            check(b['height'][0]<=y<=b['height'][1],'Camera key beyond permitted height')
+            if 'radius' in b:
+                check(math.dist([x,z],b.get('center',[0,0]))<=b['radius'],'Camera key beyond radius')
+            if 'box' in b:
+                x0,x1,z0,z1=b['box'];check(x0<=x<=x1 and z0<=z<=z1,'Camera key outside box')
+    for *_,az,tilt in keys:
+        check((not yaw or yaw[0]<=az<=yaw[1]) and pitch[0]<=tilt<=pitch[1],'Camera key outside angular limits')
+
+def gallery(ids):
+    clay=read(SCENES/'gallery.json')['transition']
+    check(clay['scene'] in ids and solid(clay['alt']),'Invalid gallery clay reference')
+    source=SCENES/clay['scene']
+    item=read(source/'scene.json')
+    check(any(s['file']==clay['file'] and 'AO' in s['label'] for s in item['stills']),'Gallery transition must be an existing AO still')
+    file(source,clay['file'])
+
 def validate(slug):
     check(re.fullmatch(r'20\d\d-\d\d-\d\d-[a-z0-9]+(?:-[a-z0-9]+)*',slug),'Invalid scene ID')
     folder=SCENES/slug
@@ -56,16 +111,7 @@ def validate(slug):
         lic=r['license'];check(lic in LICENSES,'Uncleared reference: '+lic)
         if lic not in ('Original','AI generated'):check(http(r['source']),'Missing reference source')
         if LICENSES[lic]:check(r['licenseURL']==LICENSES[lic],'Wrong license URL')
-    cam=item['camera']
-    check(5<=cam['duration']<=300 and all(20<=cam[k]<=120 for k in ('fov','mobileFov')),'Invalid duration/FOV')
-    check(len(cam['keys'])>=4 and all(len(k)==5 and all(math.isfinite(n) for n in k) for k in cam['keys']),'Need 4+ [x,y,z,yaw,pitch] keys')
-    bounds=cam['bounds']
-    for x,y,z,az,tilt in cam['keys']:
-        check(bounds['height'][0]<=y<=bounds['height'][1] and abs(tilt)<=88,'Camera key beyond permitted height/pitch')
-        if 'radius' in bounds:check(math.dist([x,z],bounds.get('center',[0,0]))<=bounds['radius'],'Camera key beyond radius')
-        if 'box' in bounds:
-            x0,x1,z0,z1=bounds['box'];check(x0<=x<=x1 and z0<=z<=z1,'Camera key outside box')
-    check('radius' in bounds or 'box' in bounds,'Missing movement bounds')
+    camera(item['camera'])
     expected={item['model'],item['poster'],'scene.json'}|{s['file'] for s in item['stills']+item['references']}
     if item.get('panorama'):expected.add(item['panorama'])
     check({f.name for f in folder.iterdir()}==expected,'Remove unlisted assets in '+slug)
@@ -86,6 +132,7 @@ def run():
         check(len(same)<=1 or same==seed,'Only the two original 15 Dec launch issues can share a date')
     check(set(ids)=={d.name for d in SCENES.iterdir() if d.is_dir()},'Index/folder mismatch')
     numbers=[validate(s) for s in ids]
+    gallery(ids)
     check(len(set(numbers))==len(ids) and numbers==sorted(numbers,reverse=True),'Duplicate/out-of-order issue numbers')
     if args.add:index.write_text(json.dumps(ids,indent=2)+'\n',encoding='utf-8')
     print('OK:',len(ids),'scene(s)')

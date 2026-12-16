@@ -23,6 +23,8 @@
     <symbol id="expand" viewBox="0 0 24 24"><path d="M3 9V3h6M15 3h6v6M3 15v6h6M15 21h6v-6"/></symbol>
     <symbol id="exit" viewBox="0 0 24 24"><path d="M3 9h6V3M21 9h-6V3M3 15h6v6M21 15h-6v6"/></symbol>
     <symbol id="home" viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2.5 7M3 4v7h7"/></symbol>
+    <symbol id="up" viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></symbol>
+    <symbol id="back-step" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
     <symbol id="down" viewBox="0 0 24 24"><path d="M12 2v19M5 14l7 7 7-7"/></symbol>
     <symbol id="close" viewBox="0 0 24 24"><path d="M4 4l16 16M20 4 4 20"/></symbol>
     <symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 10v7m0-11v2" stroke-width="2"/></symbol>
@@ -39,6 +41,7 @@
         <h1 id="galleryTitle">每日一景<span lang="en">Daily Scene Atlas</span></h1>
         <p>用 Blender 搭建，每天开放一个可以走进去的场景。</p>
       </div>
+      <div id="clay-pass" hidden></div>
       <div id="works">
         <div class="wall-heading"><h2>作品</h2><span id="count"></span></div>
         <div id="wall"></div>
@@ -47,7 +50,7 @@
     <div id="exhibit" hidden>
     <section id="stage" aria-label="三维场景">
       <img id="cover" alt="" fetchpriority="high">
-      <canvas id="world" tabindex="0" aria-label="场景：鼠标拖动环顾，触屏单指平移、双指旋转或缩放"></canvas>
+      <canvas id="world" tabindex="0" aria-label="三维场景"></canvas>
       <div class="shade"></div>
       <header>
         <a class="brand" href="./" aria-label="每日一景首页"><img src="mark.svg" alt="" width="44" height="44">Daily Scene Atlas</a>
@@ -66,6 +69,10 @@
           <button id="toggle" aria-label="暂停漫游"><svg><use href="#pause"/></svg></button>
           <span id="mode" class="sr-only" role="status">自动漫游</span>
           <button id="reset" title="回到起点" aria-label="回到起点"><svg><use href="#home"/></svg></button>
+          <div id="step-controls" hidden>
+            <button id="step-fwd" title="往前一步" aria-label="往前一步"><svg><use href="#up"/></svg></button>
+            <button id="step-back" title="往后一步" aria-label="往后一步"><svg><use href="#back-step"/></svg></button>
+          </div>
           <button id="tips" aria-label="操作说明" title="操作说明"><svg><use href="#help"/></svg></button>
         </div>
         <span id="status" role="status">正在载入场景…</span>

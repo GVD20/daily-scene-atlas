@@ -63,3 +63,19 @@
 
 .work-more{margin:32px auto 0;padding:9px 22px;min-height:44px;border:1px solid var(--line);border-radius:24px}
 .work-more:hover{background:#2c241b;color:#fff7e7}
+/* One actual Cycles AO render, moving only within the interlude. */
+#gallery .gallery-opener{padding-bottom:clamp(35px,4vw,65px)}
+#clay-pass{--clay-bg:#777;position:relative;margin:0 0 clamp(43px,8vw,120px);height:clamp(300px,49svh,580px)}
+.clay-frame{position:sticky;top:clamp(15px,7svh,84px);height:calc(100% - 56px);isolation:isolate;overflow:hidden;background:var(--clay-bg)}
+.clay-frame img{display:block;width:100%;height:calc(100% + 48px);object-fit:cover;object-position:center 9%;position:absolute;top:-24px;transform:translateY(var(--clay-offset,0px))}
+.clay-frame:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(0deg,#17120f23,transparent 28%)}
+@media(max-width:760px){
+ #clay-pass{height:clamp(207px,37svh,430px);margin-bottom:52px}
+ .clay-frame{height:calc(100% - 35px);top:22px}
+ .clay-frame img{object-position:center 48%}
+}
+@media(prefers-reduced-motion:reduce){
+ #clay-pass{height:auto}
+ .clay-frame{position:relative;top:auto;height:clamp(185px,39svh,420px)}
+ .clay-frame img{height:100%;top:0;transform:none}
+}

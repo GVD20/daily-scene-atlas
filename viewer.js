@@ -1,17 +1,21 @@
 import * as T from './vendor/engine.js';
 import { applyLighting } from './lighting.js';
+import { cameraPolicy,clamp } from './camera-policy.js';
 
-export async function start(item,dir){
+export async function start(item,dir,showHelp){
   const $=id=>document.getElementById(id), stage=$('stage'),canvas=$('world');
   const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'});
   // Keep CPU-only WebGL implementations usable without penalising real GPUs.
   const gl=renderer.getContext(),info=gl.getExtension('WEBGL_debug_renderer_info');
   const software=info&&/SwiftShader|llvmpipe|softpipe/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL));
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(82,1,.06,240);
-  const spec=item.camera,keys=spec.keys;
+  const spec=item.camera,keys=spec.keys,policy=cameraPolicy(spec),kind=policy.mode;
+  stage.dataset.camera=kind;
+  canvas.setAttribute('aria-label',policy.help.join('。'));
+  $('tips').onclick=()=>showHelp(policy.help);
+  $('step-controls').hidden=kind!=='walk';
   const path=new T.CatmullRomCurve3(keys.map(([x,y,z])=>new T.Vector3(x,y,z)),true,'catmullrom',.42);
-  const angles=new T.CatmullRomCurve3(keys.map(a=>new T.Vector3(a[3],a[4],0)),true,'catmullrom',.42);
-  const clamp=(x,min,max)=>Math.max(min,Math.min(max,x));
+  const angles=kind==='orbit'?null:new T.CatmullRomCurve3(keys.map(a=>new T.Vector3(a[3],a[4],0)),true,'catmullrom',.42);
   const rad=Math.PI/180;
   let phase=0,yaw=0,pitch=0,changed=true,visible=true,running=true,paused=false,transition=null;
   const reduced=matchMedia('(prefers-reduced-motion:reduce)');
@@ -32,7 +36,7 @@ export async function start(item,dir){
   new IntersectionObserver(entries=>visible=entries[0].isIntersecting).observe(stage);
   function showMode(manual=false){
     stage.classList.toggle('manual',manual);
-    $('mode').textContent=paused?manual?'自由漫游':'已暂停':'自动漫游';
+    $('mode').textContent=paused?manual?policy.help[0]:'已暂停':'自动漫游';
     $('toggle').setAttribute('aria-label',paused?'继续漫游':'暂停漫游');
     $('toggle').querySelector('use').setAttribute('href',paused?'#play':'#pause');
   }
@@ -41,8 +45,9 @@ export async function start(item,dir){
     showMode(manual);
   }
   function sample(u){
-    const a=angles.getPoint(u);
-    return {position:path.getPoint(u),yaw:a.x*rad,pitch:a.y*rad};
+    const a=angles?.getPoint(u);
+    const out=policy.constrain(path.getPoint(u).toArray(),(a?.x??0)*rad,(a?.y??0)*rad);
+    return {position:new T.Vector3(...out.pos),yaw:out.yaw,pitch:out.pitch};
   }
   function follow(u){
     const point=sample(u);
@@ -58,23 +63,27 @@ export async function start(item,dir){
     else follow(phase);
     paused=false;showMode();changed=true;
   }
+  function pose(next){
+    camera.position.fromArray(next.pos);yaw=next.yaw;pitch=next.pitch;changed=true;
+  }
   function bound(){
-    const {radius,height,box,center=[0,0]}=spec.bounds;
-    const p=camera.position;
-    if(radius){
-      const x=p.x-center[0],z=p.z-center[1],d=Math.hypot(x,z);
-      if(d>radius){p.x=center[0]+x*radius/d;p.z=center[1]+z*radius/d}
-    }
-    if(box){p.x=clamp(p.x,box[0],box[1]);p.z=clamp(p.z,box[2],box[3])}
-    p.y=clamp(p.y,...height);
-    pitch=clamp(pitch,-1.545,1.545);
-    changed=true;
+    pose(policy.constrain(camera.position.toArray(),yaw,pitch));
   }
   function move(side,fwd,rise){
+    if(kind==='look')return;
+    if(kind==='orbit'){
+      pose(policy.orbit(yaw+side*.1,pitch+rise*.1,policy.orbitDistance(camera.position.toArray())-fwd));
+      return;
+    }
     camera.position.x+=side*Math.cos(yaw)+fwd*Math.sin(yaw);
     camera.position.z+=side*Math.sin(yaw)-fwd*Math.cos(yaw);
-    camera.position.y+=rise;
+    if(kind==='map')camera.position.y+=rise;
     bound();
+  }
+  function drag(fromYaw,fromPitch,dist,dx,dy){
+    const f=2.2/canvas.clientHeight;
+    if(kind==='orbit')pose(policy.orbit(fromYaw-dx*f,fromPitch-dy*f,dist));
+    else{ yaw=fromYaw-dx*f;pitch=fromPitch+dy*f;bound() }
   }
   follow(0);if(reduced.matches)pause();else showMode();
   reduced.addEventListener('change',()=>{if(reduced.matches)pause()});
@@ -100,6 +109,8 @@ export async function start(item,dir){
   stage.classList.add('ready');
   $('controls').hidden=false;$('status').hidden=true;
   $('toggle').onclick=()=>paused?resume():pause();
+  $('step-fwd').onclick=()=>{pause(true);move(0,.7*policy.speed,0)};
+  $('step-back').onclick=()=>{pause(true);move(0,-.7*policy.speed,0)};
   $('reset').onclick=()=>{
     if(reduced.matches){phase=0;follow(0);pause();changed=true}
     else resume(true);
@@ -132,14 +143,17 @@ export async function start(item,dir){
   function beginGesture(){
     if(!fingers.size){gesture=null;return}
     syncCamera();
-    const start=touchState();
+    const start=touchState(),pos=camera.position.clone();
+    gesture={...start,pos,yaw,pitch};
+    if(kind==='orbit')gesture.distance=policy.orbitDistance(pos.toArray());
+    if(kind!=='map')return;
     const limit=spec.anchorFar??40,near=spec.anchorNear??1,defaultDepth=spec.anchorDepth??11;
     const id=ndc(start.x,start.y);
     picker.setFromCamera(id,camera);
     picker.near=near;picker.far=limit;
     const hit=picker.intersectObject(model,true)[0];
     const anchor=hit?.point.clone()||picker.ray.at(defaultDepth,new T.Vector3());
-    gesture={...start,anchor, distance:camera.position.distanceTo(anchor),yaw,near,limit};
+    Object.assign(gesture,{anchor,distance:pos.distanceTo(anchor),near,limit});
   }
   function updateTouch(){
     if(!gesture||!fingers.size)return;
@@ -149,7 +163,21 @@ export async function start(item,dir){
     const scale=cur.n===2?cur.span/start.span:1;
     const angle=cur.n===2?Math.atan2(Math.sin(cur.angle-start.angle),Math.cos(cur.angle-start.angle)):0;
     if(!(Math.hypot(dx,dy)>1 || Math.abs(scale-1)>.006 || Math.abs(angle)>.008))return;
+    if(kind==='look'&&cur.n===2)return;
     pause(true);
+    if(kind==='orbit'){
+      if(cur.n===2)pose(policy.orbit(start.yaw+angle,start.pitch,start.distance/scale));
+      else drag(start.yaw,start.pitch,start.distance,dx,dy);
+      return;
+    }
+    if(kind!=='map'){
+      if(cur.n===1)drag(start.yaw,start.pitch,0,dx,dy);
+      else{
+        camera.position.copy(start.pos);
+        move(0,-dy*14*policy.speed/canvas.clientHeight,0);
+      }
+      return;
+    }
     // Rotate about the world-up axis around the point under the fingers,
     // not the centre of the screen. Recompute the ray toward the *moving*
     // centroid after changing the camera direction.
@@ -193,27 +221,29 @@ export async function start(item,dir){
     if(mouse?.id!==e.pointerId)return;
     const dx=x-mouse.x,dy=y-mouse.y;
     if(!(dx||dy))return;
+    const alternate=e.shiftKey||e.buttons===2;
+    if(alternate&&kind!=='map'&&kind!=='walk'){mouse.x=x;mouse.y=y;return}
     pause(true);
-    const scale=(spec.speed??1)/canvas.clientHeight;
-    if(e.shiftKey||e.buttons===2)move(-dx*scale*12,0,dy*scale*12);
-    else{
-      yaw-=dx*2.2/canvas.clientHeight;
-      pitch+=dy*2.2/canvas.clientHeight;
-      bound();
-    }
+    const scale=policy.speed/canvas.clientHeight;
+    if(alternate){
+      if(kind==='map')move(-dx*scale*12,0,dy*scale*12);
+      else move(-dx*scale*12,-dy*scale*12,0);
+    }else drag(yaw,pitch,kind==='orbit'?policy.orbitDistance(camera.position.toArray()):0,dx,dy);
     mouse.x=x;mouse.y=y;
   };
   canvas.addEventListener('wheel',e=>{
-    if(e.ctrlKey)return;
+    if(e.ctrlKey||kind==='look')return;
     e.preventDefault();pause(true);
-    move(0,-clamp(e.deltaY*(e.deltaMode?26:1)*.012,-3,3)*(spec.speed??1),0);
+    move(0,-clamp(e.deltaY*(e.deltaMode?26:1)*.012,-3,3)*policy.speed,0);
   },{passive:false});
   const codes=['KeyW','KeyA','KeyS','KeyD','KeyQ','KeyE','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'];
   window.addEventListener('keydown',e=>{
-    if(!visible||$('dialog').open||e.ctrlKey||e.altKey||e.metaKey||!codes.includes(e.code))return;
+    if(!visible||document.activeElement!==canvas||$('dialog').open||e.ctrlKey||e.altKey||e.metaKey||!codes.includes(e.code))return;
+    if(kind==='walk'&&['KeyQ','KeyE'].includes(e.code))return;
     e.preventDefault();pause(true);down.add(e.code);
   });
   window.addEventListener('keyup',e=>down.delete(e.code));
+  canvas.addEventListener('blur',()=>down.clear());
   window.addEventListener('blur',()=>{down.clear();fingers.clear();gesture=null;mouse=null});
   window.addEventListener('keydown',e=>{if(e.key==='Tab')canvas.classList.add('keyboard-focus')});
   const key=(...names)=>Number(names.some(k=>down.has(k)));
@@ -238,8 +268,11 @@ export async function start(item,dir){
     }
     if(touchDirty){updateTouch();touchDirty=false}
     if(down.size){
-      const s=dt*5*(spec.speed??1);
-      move(s*(key('KeyD','ArrowRight')-key('KeyA','ArrowLeft')),s*(key('KeyW','ArrowUp')-key('KeyS','ArrowDown')),s*(key('KeyE')-key('KeyQ')));
+      const s=dt*5*policy.speed;
+      const side=key('KeyD','ArrowRight')-key('KeyA','ArrowLeft');
+      const ahead=key('KeyW','ArrowUp')-key('KeyS','ArrowDown');
+      if(kind==='look'){yaw+=side*dt;pitch+=ahead*dt;bound()}
+      else move(s*side,s*ahead,s*(key('KeyE')-key('KeyQ')));
     }
     if(changed)draw();
   }

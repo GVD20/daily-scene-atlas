@@ -14,7 +14,6 @@ function show(...nodes){
 }
 $('dismiss').onclick=()=>dialog.close();
 dialog.onclick=e=>{if(e.target===dialog)dialog.close()};
-$('tips').onclick=()=>show(tag('h2','自由漫游'),tag('p','拖动环顾，滚轮前后移动。按住 Shift 拖动可以平移。键盘 WASD 行走，Q / E 下降或上升。'),tag('p','手机像用地图一样：单指平移场景，双指围绕指尖之间的位置旋转或缩放。点播放键继续漫游，点回转箭头回到起点。'));
 const get=async path=>{
   const res=await fetch(path,{cache:'no-cache'});
   if(!res.ok)throw new Error('Missing: '+path);
@@ -93,7 +92,7 @@ async function mount(){
   document.addEventListener('fullscreenchange',fullscreenState);
   window.addEventListener('keydown',e=>{if(e.key==='Escape'){stage.classList.remove('immersive');fullscreenState()}});
   const {start}=await import('./viewer.js');
-  await start(item,dir);
+  await start(item,dir,([heading,desktop,touch])=>show(tag('h2',heading),tag('p',desktop),tag('p',touch)));
 }
 mount().catch(error=>{
   console.error(error);

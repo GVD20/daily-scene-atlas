@@ -4,6 +4,36 @@ const node=(tag,cls,value)=>{
   if(value)e.textContent=value;
   return e;
 };
+function clayTransition(config,slugs){
+  const block=document.getElementById('clay-pass'),item=config?.transition;
+  if(!item||!slugs.includes(item.scene)||!item.file)return;
+  const frame=node('figure','clay-frame');
+  const img=node('img');
+  img.alt=item.alt;img.decoding='async';img.loading='lazy';
+  img.src='scenes/'+item.scene+'/'+item.file;
+  frame.append(img);block.append(frame);block.hidden=false;
+  img.addEventListener('error',()=>{block.hidden=true},{once:true});
+  const motion=matchMedia('(prefers-reduced-motion:reduce)');
+  let active=false,pending=false;
+  function draw(){
+    pending=false;
+    if(!active||motion.matches)return;
+    const rect=block.getBoundingClientRect();
+    const t=Math.max(0,Math.min(1,(innerHeight-rect.top)/(innerHeight+rect.height)));
+    frame.style.setProperty('--clay-offset',((.5-t)*38).toFixed(2)+'px');
+  }
+  function refresh(){
+    if(!active||pending||motion.matches)return;
+    pending=true;requestAnimationFrame(draw);
+  }
+  new IntersectionObserver(([entry])=>{active=entry.isIntersecting;refresh()}).observe(block);
+  window.addEventListener('scroll',refresh,{passive:true});
+  window.addEventListener('resize',refresh,{passive:true});
+  motion.addEventListener('change',()=>{
+    if(motion.matches)frame.style.removeProperty('--clay-offset');
+    else refresh();
+  });
+}
 export async function gallery(slugs,get,missing=false){
   const gallery=document.getElementById('gallery'), wall=document.getElementById('wall');
   gallery.hidden=false;
@@ -13,6 +43,7 @@ export async function gallery(slugs,get,missing=false){
     error.setAttribute('role','status');
     document.getElementById('works').prepend(error);
   }
+  const transition=get('scenes/gallery.json').then(config=>clayTransition(config,slugs)).catch(()=>{});
   document.getElementById('count').textContent=slugs.length+' 个场景';
   const more=node('button','work-more','更多作品');
   more.hidden=true;
@@ -49,5 +80,5 @@ export async function gallery(slugs,get,missing=false){
     shown=Math.min(slugs.length,shown+12);more.hidden=shown>=slugs.length;
   }
   more.onclick=reveal;reveal();
-  if(location.hash==='#works')requestAnimationFrame(()=>document.getElementById('works').scrollIntoView());
+  if(location.hash==='#works'){await transition;requestAnimationFrame(()=>document.getElementById('works').scrollIntoView())}
 }
