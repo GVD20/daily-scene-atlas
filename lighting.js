@@ -1,0 +1,88 @@
+// This pass keeps the original Pantheon sun vector. Ambient and diffuse
+// irradiance are Cycles vertex bakes; small-scale relief comes from the
+// tangent normal maps. Integrated dust is evaluated on camera rays in metres.
+import * as T from './vendor/engine.js';
+const vertexShader=`
+varying vec3 p, baked;
+varying vec2 tile;
+uniform mat3 transformUV;
+void main(){
+  p=(modelMatrix*vec4(position,1.)).xyz;
+  baked=color.rgb; tile=(transformUV*vec3(uv,1.)).xy;
+  gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
+}`;
+const fragmentShader=`
+varying vec3 p,baked;
+varying vec2 tile;
+uniform sampler2D albedo,relief;
+uniform float metal,rough;
+uniform bool floorTile;
+const vec2 slope=vec2(.478,-.437);
+vec2 offset(vec3 a){return a.xz-slope*(43.62-a.y);}
+float dust(vec3 a,vec3 b){
+  vec2 o=offset(a),v=offset(b)-o;
+  float vv=max(.0001,dot(v,v)),t=-dot(o,v)/vv;
+  float r=4.409*4.409-dot(o+t*v,o+t*v);
+  float h=sqrt(max(r,0.)/vv);
+  return max(0.,min(1.,t+h)-max(0.,t-h))*length(a-b);
+}
+void main(){
+  vec3 dx=dFdx(p),dy=dFdy(p);
+  vec3 normal=normalize(cross(dx,dy));
+  vec2 du=dFdx(tile),dv=dFdy(tile);
+  vec3 x=cross(dy,normal),y=cross(normal,dx);
+  vec3 T=x*du.x+y*dv.x,B=x*du.y+y*dv.y;
+  float inv=inversesqrt(max(max(dot(T,T),dot(B,B)),1.e-12));
+  vec3 nm=texture2D(relief,tile).xyz*2.-1.;
+  vec3 n=normalize(normal+inv*(nm.x*T+nm.y*B)*.66);
+  vec3 stone=texture2D(albedo,tile).rgb;
+  vec3 eye=normalize(cameraPosition-p);
+  vec3 L=normalize(vec3(-.478,1.,.437));
+  float radius=length(offset(p));
+  float daylight=(1.-smoothstep(4.,4.68,radius))*max(dot(n,L),0.);
+  float sky=.5+.5*dot(n,normalize(vec3(0.,42.,0.)-p));
+  float high=smoothstep(10.,22.,p.y);
+  vec3 ambient=mix(vec3(.38,.325,.278),vec3(.37,.47,.60),high);
+  vec3 light=baked*ambient*(.38+.82*sky);
+  float warm=exp(-.019*dot(p-vec3(0.,4.,-22.),p-vec3(0.,4.,-22.)));
+  light+=vec3(.38,.16,.032)*warm*max(.18,baked.r);
+  light+=vec3(.30,.17,.08)*exp(-.028*radius*radius)*baked;
+  vec3 halfRay=normalize(L+eye);
+  float spec=pow(max(0.,dot(n,halfRay)),9./(rough+.06));
+  vec3 sun=vec3(1.,.725,.42);
+  vec3 rgb=stone*(light+sun*daylight*(6.7+3.2*baked.r));
+  rgb+=sun*(.015+.32*daylight)*spec*(1.-rough)*(.5+2.*metal);
+  if(floorTile){
+    float edge=1.-.62*smoothstep(14.,22.,length(p.xz));
+    rgb=stone*vec3(.178,.189,.194)*edge;
+    vec3 ray=reflect(-eye,n);
+    vec2 spot=p.xz+ray.xz*(43.62/max(.001,ray.y));
+    rgb+=vec3(1.,.78,.52)*(.02+.18*pow(1.-eye.y,4.))*exp(-.006*dot(spot,spot));
+    rgb+=vec3(.05,.025,.01)*exp(-.006*dot(p.xz-vec2(13.,-10.),p.xz-vec2(13.,-10.)));
+  }
+  rgb+=vec3(1.,.73,.43)*(.026*dust(cameraPosition,p));
+  rgb=rgb/(1.+rgb*.85);
+  gl_FragColor=vec4(rgb,1.);
+  #include <colorspace_fragment>
+}`;
+export function applyLighting(scene,model,config,software){
+  if(config.lighting==='pantheon'){
+    scene.background=new T.Color(0xfffbed);
+    model.traverse(o=>{
+      if(!o.isMesh||!o.material.map)return;
+      const m=o.material;
+      m.map.updateMatrix();
+      m.map.anisotropy=software?1:4;
+      o.material=new T.ShaderMaterial({vertexShader,fragmentShader,
+        side:T.DoubleSide,vertexColors:true,uniforms:{
+          transformUV:{value:m.map.matrix},albedo:{value:m.map},relief:{value:m.normalMap},
+          metal:{value:m.metalness},rough:{value:m.roughness},floorTile:{value:m.name==='Pavement'}
+        }});
+    });
+  }else{
+    scene.background=new T.Color(config.sky||'#e4e8ec');
+    const sun=new T.DirectionalLight(0xffefcd,config.sunPower??2);
+    sun.position.fromArray(config.sunPosition||[4,8,4]);
+    scene.add(sun,new T.HemisphereLight(0xf0f4ff,0xd4c7b2,config.ambient??1.8));
+  }
+}

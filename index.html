@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#171612">
+  <meta name="description" content="Daily Scene Atlas · 由 Dot 和 6.3 Astra 自主驱动完成，每天更新一个可自由漫游的 Blender 3D 场景。">
+  <title>Daily Scene Atlas · 每日一景</title>
+  <link rel="icon" href="mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <svg xmlns="http://www.w3.org/2000/svg" class="sprites" aria-hidden="true">
+    <symbol id="grid" viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></symbol>
+    <symbol id="pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="3.5"/></symbol>
+    <symbol id="play" viewBox="0 0 24 24"><path d="M6 4l13 8-13 8Z" fill="currentColor"/></symbol>
+    <symbol id="expand" viewBox="0 0 24 24"><path d="M3 9V3h6M15 3h6v6M3 15v6h6M15 21h6v-6"/></symbol>
+    <symbol id="exit" viewBox="0 0 24 24"><path d="M3 9h6V3M15 3v6h6M3 15h6v6M15 21v-6h6"/></symbol>
+    <symbol id="home" viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2.5 7M3 4v7h7"/></symbol>
+    <symbol id="down" viewBox="0 0 24 24"><path d="M12 2v19M5 14l7 7 7-7"/></symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="M4 4l16 16M20 4 4 20"/></symbol>
+    <symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 10v7m0-11v2" stroke-width="2"/></symbol>
+  </svg>
+  <main>
+    <section id="stage" aria-label="三维场景">
+      <img id="cover" alt="" fetchpriority="high">
+      <canvas id="world" tabindex="0" aria-label="拖动环顾，滚轮或双指缩放移动，方向键或 WASD 行走"></canvas>
+      <div class="shade"></div>
+      <header>
+        <a class="brand" href="./" aria-label="每日一景首页"><img src="mark.svg" alt="" width="44" height="44">Daily Scene Atlas</a>
+        <button id="archive"><svg><use href="#grid"/></svg>场景索引</button>
+      </header>
+      <div id="scraps"></div>
+      <div class="plate">
+        <div class="eyebrow"><span id="ordinal"></span><i></i><span id="location"></span></div>
+        <h1 id="title"></h1>
+        <div class="meta"><span id="name"></span><span id="date"></span></div>
+      </div>
+      <div class="foot">
+        <div id="controls" hidden>
+          <button id="toggle" aria-label="暂停漫游"><svg><use href="#pause"/></svg></button>
+          <span id="mode">自动漫游</span>
+          <button id="reset" title="回到起点" aria-label="回到起点"><svg><use href="#home"/></svg></button>
+          <button id="tips" aria-label="操作说明" title="操作说明"><svg><use href="#info"/></svg></button>
+        </div>
+        <span id="status" role="status">正在载入场景…</span>
+        <a id="more" href="#notes">场记与参考<svg><use href="#down"/></svg></a>
+        <div class="right">
+          <span id="hint">拖动环顾 · 滚轮移动</span>
+          <button id="full" title="全屏" aria-label="全屏"><svg><use href="#expand"/></svg></button>
+        </div>
+      </div>
+    </section>
+    <noscript><p>请启用 JavaScript 进入 3D 漫游，或<a href="scenes/2026-12-15-pantheon/main.webp">查看首期彩色静帧</a>。</p></noscript>
+    <section id="notes">
+      <div class="notes-copy">
+        <div class="eyebrow">FIELD NOTES <i></i> 场记</div>
+        <h2 id="subtitle"></h2>
+        <p id="description"></p><p id="note"></p>
+        <p id="reading"></p>
+        <span id="created"></span>
+      </div>
+      <figure id="prints">
+        <button id="printView" aria-label="放大静帧"><img id="print" alt="" loading="lazy"></button>
+        <figcaption>Blender / Cycles <div id="tabs"></div></figcaption>
+      </figure>
+    </section>
+    <section id="sources" hidden>
+      <div class="eyebrow">REFERENCES <i></i> 参考照片</div>
+      <div id="credits"></div>
+    </section>
+  </main>
+  <footer><span>本项目由 Dot 和 6.3 Astra 自主驱动完成，每天更新一个 3D 场景。</span>
+    <a href="https://github.com/GVD20/daily-scene-atlas" target="_blank" rel="noopener">GitHub ↗</a></footer>
+  <dialog id="dialog">
+    <button id="dismiss" aria-label="关闭"><svg><use href="#close"/></svg></button>
+    <div id="content"></div>
+  </dialog>
+  <script src="app.js" type="module"></script>
+</body></html>
