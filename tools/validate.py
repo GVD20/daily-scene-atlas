@@ -80,14 +80,6 @@ def camera(cam):
     for *_,az,tilt in keys:
         check((not yaw or yaw[0]<=az<=yaw[1]) and pitch[0]<=tilt<=pitch[1],'Camera key outside angular limits')
 
-def gallery(ids):
-    clay=read(SCENES/'gallery.json')['transition']
-    check(clay['scene'] in ids and solid(clay['alt']),'Invalid gallery clay reference')
-    source=SCENES/clay['scene']
-    item=read(source/'scene.json')
-    check(any(s['file']==clay['file'] and 'AO' in s['label'] for s in item['stills']),'Gallery transition must be an existing AO still')
-    file(source,clay['file'])
-
 def validate(slug):
     check(re.fullmatch(r'20\d\d-\d\d-\d\d-[a-z0-9]+(?:-[a-z0-9]+)*',slug),'Invalid scene ID')
     folder=SCENES/slug
@@ -104,6 +96,8 @@ def validate(slug):
     check(len(item['stills'])>=2 and any('AO' in s['label'] for s in item['stills']),'Need colour and AO stills')
     for s in item['stills']:
         file(folder,s['file']);check(solid(s['alt']) and solid(s['label']),'Missing still label')
+    if item.get('galleryAO'):
+        check(any(s['file']==item['galleryAO'] and 'AO' in s['label'] for s in item['stills']),'Gallery AO must be a matching original AO still')
     for r in item['references']:
         data=file(folder,r['file']).read_bytes()
         check(not any(b in data for b in [b'Exif\x00\x00',b'http://ns.adobe.com/xap',b'eXIf']),'Strip EXIF/XMP before publishing')
@@ -132,7 +126,6 @@ def run():
         check(len(same)<=1 or same==seed,'Only the two original 15 Dec launch issues can share a date')
     check(set(ids)=={d.name for d in SCENES.iterdir() if d.is_dir()},'Index/folder mismatch')
     numbers=[validate(s) for s in ids]
-    gallery(ids)
     check(len(set(numbers))==len(ids) and numbers==sorted(numbers,reverse=True),'Duplicate/out-of-order issue numbers')
     if args.add:index.write_text(json.dumps(ids,indent=2)+'\n',encoding='utf-8')
     print('OK:',len(ids),'scene(s)')

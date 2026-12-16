@@ -9,6 +9,7 @@
   "note": "观测站架在一整片柱状玄武岩上，主楼为旋转铜穹顶，旁边是靠钢桁架连接的实验舱。网页保留了这些原始网格，并把 Cycles 的石材纹理和空气层转移到实时场景。远处的云海和山脊来自 Blender 的全景渲染。",
   "model": "scene.glb",
   "poster": "main.webp",
+  "galleryAO": "white-ao.webp",
   "panorama": "sky.webp",
   "skyYaw": 0,
   "galleryFocus": "48% 52%",
