@@ -175,6 +175,7 @@ export async function start(item,dir,showHelp){
     cinema.copyFilm(out,base);
     out.position.copy(aerialPosition);aerialRotation(yaw,pitch,out.quaternion);
     out.height=base.height*ratio;out.focus=base.focus*ratio;
+    out.shiftX+=aerialView.shiftX;out.shiftY+=aerialView.shiftY;
   }
   function projectAerial(point,a,b,r){
     const {base,range}=aerialView,ratio=r/range;
@@ -182,8 +183,8 @@ export async function start(item,dir,showHelp){
     const local=aerialLocal.fromArray(point).sub(new T.Vector3(...p))
       .applyQuaternion(aerialRotation(a,b,aerialQ).invert());
     const height=base.height*ratio,w=Math.max(.02,1-base.perspective-base.perspective*local.z/(base.focus*ratio));
-    return [canvas.clientHeight*.5*local.x/(height*w)+camera.aspect*canvas.clientHeight*.5*base.shiftX,
-      -canvas.clientHeight*.5*(local.y/(height*w)+base.shiftY)];
+    return [canvas.clientHeight*.5*local.x/(height*w)+camera.aspect*canvas.clientHeight*.5*(base.shiftX+aerialView.shiftX),
+      -canvas.clientHeight*.5*(local.y/(height*w)+base.shiftY+aerialView.shiftY)];
   }
   function enterCinemaManual(){
     if(manualCinema)return;
@@ -197,7 +198,7 @@ export async function start(item,dir,showHelp){
       // Keep the exact live lens on tap and through manual orbit. In a parallel
       // projection a change in orbit distance also scales the visible height.
       const orientation=new T.Quaternion().setFromEuler(aerialEuler.set(pitch,-yaw,0,'YXZ')).invert().multiply(begin.quaternion);
-      aerialView={base:begin,range:orbitRange(),orientation};
+      aerialView={base:begin,range:orbitRange(),orientation,shiftX:0,shiftY:0};
     }else{
       manualCinema='street';
       street={base:cinema.copyFilm(cinema.filmPose(),filmPose),x:0,y:0,zoom:0};
@@ -398,8 +399,19 @@ export async function start(item,dir,showHelp){
     }else if(kind==='orbit'){
       const range=orbitRange(),fov=manualFov(),h=canvas.clientHeight,projectLens=aerialView?projectAerial:null;
       if(grip.point){
-        if(pinch||zoom||twist)pose(orbitPinch(policy,grip.point,yaw,pitch,range,range*Math.exp(zoom),twist,dx,dy,h,fov,projectLens));
-        else pose(grabOrbit(policy,grip.point,yaw,pitch,range,dx,dy,h,fov,projectLens));
+        if(pinch||zoom||twist){
+          pose(orbitPinch(policy,grip.point,yaw,pitch,range,range*Math.exp(zoom),twist,dx,dy,h,fov,projectLens));
+          // Wide aerial compositions may shift the lens inside a bounded
+          // screen window during pinch/wheel. This is not camera translation:
+          // the orbit sector, elevation and target remain physically fixed.
+          if(aerialView&&spec.controls.anchorLens){
+            const [px,py]=projectAerial(grip.point,yaw,pitch,orbitRange());
+            const rect=canvas.getBoundingClientRect();
+            const ex=grip.x-rect.left-rect.width*.5-px,ey=grip.y-rect.top-rect.height*.5-py;
+            aerialView.shiftX=clamp(aerialView.shiftX+2*ex/rect.width,-.36,.36);
+            aerialView.shiftY=clamp(aerialView.shiftY-2*ey/rect.height,-.36,.36);
+          }
+        }else pose(grabOrbit(policy,grip.point,yaw,pitch,range,dx,dy,h,fov,projectLens));
       }else if(pinch||zoom||twist)pose(policy.orbit(yaw+twist,pitch,range*Math.exp(zoom)));
       else drag(yaw,pitch,range,dx,dy);
     }else if(kind==='map'&&grip.point){

@@ -83,7 +83,8 @@
         980
       ],
       "speed": 8.5,
-      "angularSpeed": 0.018
+      "angularSpeed": 0.018,
+      "anchorLens": true
     },
     "duration": 64,
     "fov": 28,

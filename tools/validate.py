@@ -50,6 +50,7 @@ def camera(cam):
     if yaw:check(ordered(yaw,-360,360) and yaw[1]-yaw[0]<=360,'Invalid yaw window')
     check(ordered(pitch,-88,88),'Invalid pitch window')
     check('orbitDrag' not in cfg or mode=='orbit' and cfg['orbitDrag'] in {'grab','camera'},'Invalid orbit drag style')
+    check('anchorLens' not in cfg or (mode=='orbit' and type(cfg['anchorLens']) is bool),'Invalid lens-shift policy')
     if mode=='orbit':
         pivot=cfg.get('target');distance=cfg.get('distance')
         check(sequence(pivot,3) and ordered(distance,.1,1000),'Orbit requires a target and positive range')
@@ -177,6 +178,7 @@ def validate(slug):
         check(tris+detail_tris<=880000,'Total feature geometry exceeds budget')
         stats+=' + '+detail_stats
     if feature:cinema(folder,item)
+    check(feature or not item['camera']['controls'].get('anchorLens'),'Dynamic optical shift is only for calibrated aerial cinema')
     if item.get('inside'):
         check(item['lighting']=='floating-bar' and item['camera']['controls']['mode']=='orbit' and
               item['inside']['controls']['mode']=='look','A second viewpoint needs a calibrated fixed-position look camera')
