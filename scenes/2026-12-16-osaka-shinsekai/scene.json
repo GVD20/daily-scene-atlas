@@ -55,6 +55,7 @@
   "camera": {
     "controls": {
       "mode": "orbit",
+      "orbitDrag": "grab",
       "target": [
         0,
         37,

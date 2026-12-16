@@ -49,3 +49,36 @@ export function cameraPolicy(spec){
   return {mode,speed,help:help[mode],orbit,constrain,fixed,target,range:distance,
           orbitDistance:pos=>Math.hypot(...pos.map((v,i)=>v-target[i]))};
 }
+
+// A fixed-pivot orbit can move foreground and background landmarks in
+// opposite screen directions. Project the actual grabbed point rather than
+// defining an "invert" flag that only works for one depth.
+export function orbitScreenPoint(point,target,yaw,pitch,radius,viewportHeight,fov){
+  const [x,y,z]=point.map((a,i)=>a-target[i]);
+  const sy=Math.sin(yaw),cy=Math.cos(yaw),sp=Math.sin(pitch),cp=Math.cos(pitch);
+  const radial=-sy*cp*x-sp*y+cy*cp*z;
+  const depth=Math.max(.05,radius-radial);
+  const focal=viewportHeight*.5/Math.tan(fov*rad*.5);
+  return [focal*(cy*x+sy*z)/depth,-focal*(-sy*sp*x+cp*y+cy*sp*z)/depth];
+}
+export function grabOrbit(policy,point,yaw,pitch,radius,dx,dy,height,fov){
+  const epsilon=.0008;
+  const project=(a,b)=>orbitScreenPoint(point,policy.target,a,b,radius,height,fov);
+  const from=project(yaw,pitch),a=project(yaw+epsilon,pitch),b=project(yaw,pitch+epsilon);
+  const [ax,ay]=a.map((v,i)=>(v-from[i])/epsilon),[bx,by]=b.map((v,i)=>(v-from[i])/epsilon);
+  // Damped least squares in screen space keeps grabs near the optical
+  // pivot from spinning suddenly. Cap angular travel per input event.
+  const regular=(height*.082)**2;
+  const u=ax*ax+ay*ay+regular,v=ax*bx+ay*by,w=bx*bx+by*by+regular;
+  const r=ax*dx+ay*dy,s=bx*dx+by*dy,det=u*w-v*v;
+  const da=(w*r-v*s)/det,db=(u*s-v*r)/det;
+  const cap=Math.min(.22,2.4*Math.hypot(dx,dy)/height);
+  const gain=Math.min(1,cap/Math.max(.000001,Math.hypot(da,db)));
+  for(const k of [1,.5,.25]){
+    const pose=policy.orbit(yaw+da*gain*k,pitch+db*gain*k,radius);
+    const out=project(pose.yaw,pose.pitch);
+    const motion=(out[0]-from[0])*dx+(out[1]-from[1])*dy;
+    if(motion>0)return pose;
+  }
+  return policy.orbit(yaw,pitch,radius);
+}

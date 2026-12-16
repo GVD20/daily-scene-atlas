@@ -1,6 +1,6 @@
 import * as T from './vendor/engine.js';
 import { applyLighting } from './lighting.js';
-import { cameraPolicy,clamp } from './camera-policy.js';
+import { cameraPolicy,clamp,grabOrbit } from './camera-policy.js';
 
 export async function start(item,dir,showHelp){
   const $=id=>document.getElementById(id), stage=$('stage'),canvas=$('world'),release=$('release3d');
@@ -11,6 +11,7 @@ export async function start(item,dir,showHelp){
   const software=info&&/SwiftShader|llvmpipe|softpipe/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL));
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(82,1,item.camera.near??.06,item.camera.far??240);
   const spec=item.camera,keys=spec.keys,policy=cameraPolicy(spec),kind=policy.mode;
+  const orbitGrab=kind==='orbit'&&spec.controls?.orbitDrag==='grab';
   stage.dataset.camera=kind;
   const previewLabel='三维预览。点击画面或按 Enter、空格进入操控。未进入时可正常滚动页面。';
   canvas.setAttribute('aria-label',previewLabel);
@@ -173,6 +174,19 @@ export async function start(item,dir,showHelp){
     const p=ndc(x,y);
     return new T.Vector3(p.x,p.y,.5).unproject(camera).sub(camera.position).normalize();
   }
+  function orbitAnchor(x,y,distance){
+    syncCamera();
+    picker.setFromCamera(ndc(x,y),camera);
+    picker.near=camera.near;
+    picker.far=Math.min(camera.far,distance*2.4);
+    const hit=picker.intersectObject(model,true)[0];
+    // Sky has no surface; use a comfortable foreground point along the ray.
+    return (hit?.point||picker.ray.at(distance*.77,new T.Vector3())).toArray();
+  }
+  function grab(point,dx,dy){
+    const distance=policy.orbitDistance(camera.position.toArray());
+    pose(grabOrbit(policy,point,yaw,pitch,distance,dx,dy,canvas.clientHeight,camera.fov));
+  }
   function touchState(){
     const [a,b]=fingers.values();
     if(!b)return {x:a.x,y:a.y,n:1,span:1,angle:0};
@@ -184,7 +198,13 @@ export async function start(item,dir,showHelp){
     syncCamera();
     const start=touchState(),pos=camera.position.clone();
     gesture={...start,pos,yaw,pitch};
-    if(kind==='orbit')gesture.distance=policy.orbitDistance(pos.toArray());
+    if(kind==='orbit'){
+      gesture.distance=policy.orbitDistance(pos.toArray());
+      if(orbitGrab&&start.n===1){
+        gesture.grab=orbitAnchor(start.x,start.y,gesture.distance);
+        gesture.lastX=start.x;gesture.lastY=start.y;
+      }
+    }
     if(kind!=='map')return;
     const limit=spec.anchorFar??40,near=spec.anchorNear??1,defaultDepth=spec.anchorDepth??11;
     const id=ndc(start.x,start.y);
@@ -199,6 +219,14 @@ export async function start(item,dir,showHelp){
     const cur=touchState(),start=gesture;
     if(cur.n!==start.n)return;
     const dx=cur.x-start.x,dy=cur.y-start.y;
+    if(start.grab&&cur.n===1){
+      const oneX=cur.x-start.lastX,oneY=cur.y-start.lastY;
+      if(Math.hypot(oneX,oneY)>.18){
+        pause(true);grab(start.grab,oneX,oneY);
+        start.lastX=cur.x;start.lastY=cur.y;
+      }
+      return;
+    }
     const scale=cur.n===2?cur.span/start.span:1;
     const angle=cur.n===2?Math.atan2(Math.sin(cur.angle-start.angle),Math.cos(cur.angle-start.angle)):0;
     if(!(Math.hypot(dx,dy)>1 || Math.abs(scale-1)>.006 || Math.abs(angle)>.008))return;
@@ -246,7 +274,11 @@ export async function start(item,dir,showHelp){
       // A changed finger count starts a fresh gesture at the current view.
       // Respect any last unrendered move only before (not after) changing it.
       touchDirty=false;beginGesture();
-    }else mouse=p;
+    }else{
+      mouse=p;
+      if(orbitGrab&&e.button===0&&!e.shiftKey)
+        mouse.grab=orbitAnchor(p.x,p.y,policy.orbitDistance(camera.position.toArray()));
+    }
   };
   const finish=e=>{
     if(!controlling)return;
@@ -275,7 +307,8 @@ export async function start(item,dir,showHelp){
     if(alternate){
       if(kind==='map')move(-dx*scale*12,0,dy*scale*12);
       else move(-dx*scale*12,-dy*scale*12,0);
-    }else drag(yaw,pitch,kind==='orbit'?policy.orbitDistance(camera.position.toArray()):0,dx,dy);
+    }else if(mouse.grab)grab(mouse.grab,dx,dy);
+    else drag(yaw,pitch,kind==='orbit'?policy.orbitDistance(camera.position.toArray()):0,dx,dy);
     mouse.x=x;mouse.y=y;
   };
   function wheel(e){

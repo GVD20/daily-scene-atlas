@@ -49,6 +49,7 @@ def camera(cam):
     yaw=cfg.get('yaw');pitch=cfg.get('pitch',[-87.9,87.9])
     if yaw:check(ordered(yaw,-360,360) and yaw[1]-yaw[0]<=360,'Invalid yaw window')
     check(ordered(pitch,-88,88),'Invalid pitch window')
+    check('orbitDrag' not in cfg or mode=='orbit' and cfg['orbitDrag'] in {'grab','camera'},'Invalid orbit drag style')
     if mode=='orbit':
         pivot=cfg.get('target');distance=cfg.get('distance')
         check(sequence(pivot,3) and ordered(distance,.1,1000),'Orbit requires a target and positive range')
