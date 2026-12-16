@@ -1,0 +1,250 @@
+{
+  "number": 4,
+  "edition": "special",
+  "created": "2026-12-16T19:46:06+08:00",
+  "title": "The Last Signal",
+  "name": "末班信号",
+  "location": "Pacific coast · Fictional",
+  "subtitle": "浮在暮色里的最后一个信号站",
+  "text": "暮色落在深青色浮台上。红色航标灯、红木高窗和老式 CRT 还亮着，几张吧椅面向无人值守的吧台。",
+  "note": "一座虚构的西岸海上酒吧。浏览器展示真实模型：固定光照来自 Blender Cycles 烘焙，水面反射和玻璃高光随视角实时变化。点门形图标可切到吧台内环顾；点击画面才接管拖动。",
+  "model": "scene.glb",
+  "poster": "main.webp",
+  "galleryAO": "white-ao.webp",
+  "galleryFocus": "50% 52%",
+  "lighting": "floating-bar",
+  "sea": {
+    "skyTop": "#18384e",
+    "skyHorizon": "#66808e",
+    "horizonGlow": "#ca936e",
+    "water": "#092b35",
+    "sun": [
+      0.826,
+      0.055,
+      -0.559
+    ]
+  },
+  "stills": [
+    {
+      "file": "main.webp",
+      "label": "暮色航标",
+      "alt": "薄暮中的深青浮台、亮窗与红色航标"
+    },
+    {
+      "file": "dawn.webp",
+      "label": "晨光",
+      "alt": "清晨从船侧看酒吧与海面"
+    },
+    {
+      "file": "saloon.webp",
+      "label": "吧台内",
+      "alt": "晚间从室内望向无人吧台"
+    },
+    {
+      "file": "first-light.webp",
+      "label": "窗边晨光",
+      "alt": "物件和木作被晨光轻轻照亮"
+    },
+    {
+      "file": "old-fashioned.webp",
+      "label": "古典杯",
+      "alt": "暮色中的威士忌杯、冰块与反射"
+    },
+    {
+      "file": "gimlet.webp",
+      "label": "金莱姆",
+      "alt": "晨光下的杯口、青柠和玻璃"
+    },
+    {
+      "file": "phosphor.webp",
+      "label": "末班信号",
+      "alt": "亮着绿字的老式 CRT 和古董收音机"
+    },
+    {
+      "file": "shelf.webp",
+      "label": "瓶架",
+      "alt": "暖光勾出层叠的瓶身与标签"
+    },
+    {
+      "file": "booth.webp",
+      "label": "卡座",
+      "alt": "从清晨吧台边望向红色卡座"
+    },
+    {
+      "file": "mooring.webp",
+      "label": "系泊",
+      "alt": "海面与靠在浮台旁的小船"
+    },
+    {
+      "file": "prism.webp",
+      "label": "杯中棱镜",
+      "alt": "棱面玻璃折射木吧台暖光，杯口搭着一片橙皮"
+    },
+    {
+      "file": "taps.webp",
+      "label": "龙头",
+      "alt": "晨光里排列的金属酒龙头"
+    },
+    {
+      "file": "white-ao.webp",
+      "label": "AO 白模",
+      "alt": "与暮色主图共用机位的 Cycles 环境遮蔽白模"
+    },
+    {
+      "file": "interior-ao.webp",
+      "label": "吧内 AO",
+      "alt": "从吧台内看木梁、瓶架和高脚椅的白模"
+    },
+    {
+      "file": "contact.webp",
+      "label": "组图",
+      "alt": "整套日夜静帧的 Blender 组图"
+    }
+  ],
+  "references": [
+    {
+      "file": "concept.webp",
+      "name": "选定概念",
+      "title": "《末班信号》概念草图",
+      "creator": "生成概念图",
+      "license": "AI generated",
+      "changes": "取三组原创方案的中间一幅；裁为正方形、压缩为 WebP。未使用私人参考照片。"
+    }
+  ],
+  "camera": {
+    "controls": {
+      "mode": "orbit",
+      "orbitDrag": "grab",
+      "target": [
+        -0.46,
+        2.471,
+        0.89
+      ],
+      "yaw": [
+        -54,
+        54
+      ],
+      "pitch": [
+        -24,
+        -1.8
+      ],
+      "distance": [
+        8.85,
+        24
+      ],
+      "speed": 1.15,
+      "angularSpeed": 0.12
+    },
+    "duration": 30,
+    "fov": 35,
+    "mobileFov": 67,
+    "near": 0.055,
+    "far": 360,
+    "keys": [
+      [
+        -11.8,
+        3.64,
+        20.29
+      ],
+      [
+        -7.5,
+        3.81,
+        18.4
+      ],
+      [
+        -1.1,
+        4.06,
+        16.8
+      ],
+      [
+        7.7,
+        4.46,
+        16.2
+      ],
+      [
+        13.1,
+        5.43,
+        17
+      ],
+      [
+        7.2,
+        5.8,
+        21.1
+      ],
+      [
+        -4.2,
+        5.5,
+        23.1
+      ]
+    ]
+  },
+  "inside": {
+    "controls": {
+      "mode": "look",
+      "position": [
+        -2.81,
+        2.268,
+        2.39
+      ],
+      "yaw": [
+        -128,
+        92
+      ],
+      "pitch": [
+        -38,
+        31
+      ],
+      "speed": 0.8
+    },
+    "duration": 21,
+    "fov": 56,
+    "mobileFov": 70,
+    "near": 0.055,
+    "far": 360,
+    "keys": [
+      [
+        -2.81,
+        2.268,
+        2.39,
+        49.34,
+        -4.07
+      ],
+      [
+        -2.81,
+        2.268,
+        2.39,
+        20,
+        -6
+      ],
+      [
+        -2.81,
+        2.268,
+        2.39,
+        -25,
+        -11
+      ],
+      [
+        -2.81,
+        2.268,
+        2.39,
+        -78,
+        -7
+      ],
+      [
+        -2.81,
+        2.268,
+        2.39,
+        -32,
+        -9
+      ],
+      [
+        -2.81,
+        2.268,
+        2.39,
+        63,
+        -6
+      ]
+    ]
+  },
+  "panorama": "sky.jpg"
+}

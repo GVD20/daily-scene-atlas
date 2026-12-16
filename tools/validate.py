@@ -118,6 +118,46 @@ def cinema(folder,manifest):
             check(tour['lighting'][key]==manifest.get(key),'Declare each optional reflection probe in scene.json')
 
 
+def clean_asset(path):
+    """No file paths or photography metadata in artwork, sky, model or native film."""
+    clean_bytes(path.read_bytes(),path)
+
+def clean_bytes(b,path):
+    markers=(b'Exif\x00\x00',b'http://ns.adobe.com/xap',b'<x:xmpmeta',b'file:///',
+             b'/workspace/',b'/home/agent/',b'\\Users\\',b'/Users/',b'.blend')
+    lower=b.lower()
+    check(not any(m.lower() in lower for m in markers), 'Private metadata or source filename in '+path.name)
+    if path.suffix.lower()=='.glb':
+        n=struct.unpack_from('<I',b,12)[0]
+        g=json.loads(b[20:20+n])
+        check(b[24+n:28+n]==b'BIN\0','Missing GLB binary chunk')
+        for i,im in enumerate(g.get('images',[])):
+            view=g['bufferViews'][im['bufferView']]
+            at=28+n+view.get('byteOffset',0)
+            stop=at+view['byteLength']
+            check(stop<=len(b),'Malformed embedded image')
+            ext={'image/jpeg':'.jpg','image/webp':'.webp','image/png':'.png'}[im['mimeType']]
+            clean_bytes(b[at:stop],Path(f'embedded-{i}{ext}'))
+    if path.suffix.lower()=='.webp':
+        check(b[:4]==b'RIFF' and b[8:12]==b'WEBP','Malformed WebP '+path.name)
+        i=12
+        while i+8<=len(b):
+            name,n=struct.unpack_from('<4sI',b,i)
+            check(name not in (b'EXIF',b'XMP ',b'ICCP'),'Unexpected WebP metadata '+path.name)
+            i+=8+n+(n&1)
+        check(i==len(b),'Malformed WebP chunk bounds '+path.name)
+    if path.suffix.lower() in ('.jpg','.jpeg'):
+        check(b[:2]==b'\xff\xd8','Malformed JPEG '+path.name)
+        j=2
+        while b[j:j+1]==b'\xff':
+            tag=b[j+1]
+            if tag in (0xda,0xd9):break
+            check(tag not in (0xe1,0xe2,0xed,0xfe),'Unexpected JPEG metadata '+path.name)
+            length=struct.unpack_from('>H',b,j+2)[0]
+            check(length>=2 and j+2+length<=len(b),'Malformed JPEG segment '+path.name)
+            j+=2+length
+
+
 def validate(slug):
     check(re.fullmatch(r'20\d\d-\d\d-\d\d-[a-z0-9]+(?:-[a-z0-9]+)*',slug),'Invalid scene ID')
     folder=SCENES/slug
@@ -184,6 +224,8 @@ def validate(slug):
     check({f.name for f in folder.iterdir()}==expected,'Remove unlisted assets in '+slug)
     max_size=26_000_000 if (feature or item['lighting']=='floating-bar') else 16_000_000
     check(sum(i.stat().st_size for i in folder.iterdir())-movie_bytes<max_size,'Scene exceeds byte budget excl. on-demand films')
+    if item['lighting']=='floating-bar':
+        for name in expected-{'scene.json'}:clean_asset(folder/name)
     print(slug,stats)
     return item['number']
 def run():

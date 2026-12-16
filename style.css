@@ -181,3 +181,4 @@ body:has(.immersive){overflow:hidden}
 #stage.bar-stage h1{font-size:clamp(43px,min(9.5vw,11vh),128px);max-width:12ch}
 #stage[data-bar-view="inside"] :is(.plate,#scraps){opacity:0;visibility:hidden;pointer-events:none}
 #controls #inside[aria-pressed=true]{color:var(--gold);border-color:#e9c88eaa}
+@media(max-width:356px){#stage.bar-stage .foot{left:14px;right:14px}#stage.bar-stage #controls{gap:2px}}

@@ -139,11 +139,13 @@ export async function start(item,dir,showHelp){
     }
     if(reset)phase=0;
     const target=sample(phase);
-    if(!reduced.matches)transition={
+    const noBarMove=bar&&camera.position.distanceToSquared(target.position)<.00001&&
+      Math.abs(yaw-target.yaw)<.0002&&Math.abs(pitch-target.pitch)<.0002;
+    if(!reduced.matches&&!noBarMove)transition={
       position:camera.position.clone(),time:0,
       yaw:target.yaw+Math.atan2(Math.sin(yaw-target.yaw),Math.cos(yaw-target.yaw)),pitch
     };
-    else follow(phase);
+    else{transition=null;follow(phase)}
     paused=false;showMode();changed=true;
   }
   function pose(next){
@@ -275,13 +277,14 @@ export async function start(item,dir,showHelp){
   if(item.inside){
     const button=$('inside');button.hidden=false;
     button.onclick=()=>{
+      const keepPaused=paused;
       setControl(false);interior=!interior;
       stage.dataset.barView=interior?'inside':'outside';
       button.setAttribute('aria-pressed',String(interior));
       button.setAttribute('aria-label',button.title=interior?'返回外景':'室内视角');
       rig(interior?item.inside:item.camera);
       transition=null;phase=0;follow(0);resize();
-      paused=reduced.matches;showMode();changed=true;
+      paused=keepPaused||reduced.matches;showMode();changed=true;
     };
   }
   release.onclick=()=>setControl(false,true);
@@ -503,11 +506,11 @@ export async function start(item,dir,showHelp){
   window.addEventListener('keydown',e=>{if(e.key==='Tab')canvas.classList.add('keyboard-focus')});
   const key=(...names)=>Number(names.some(k=>down.has(k)));
   let last=performance.now(),lastDraw=0,slowTime=0,metricTime=0;
-  if(film)document.addEventListener('visibilitychange',()=>{last=performance.now()});
+  if(film||bar)document.addEventListener('visibilitychange',()=>{last=performance.now()});
   function tick(now){
     if(!running)return;
     requestAnimationFrame(tick);
-    const raw=Math.max(0,(now-last)/1000),dt=film?raw:Math.min(.08,raw);last=now;
+    const raw=Math.max(0,(now-last)/1000),dt=(film||bar)?raw:Math.min(.08,raw);last=now;
     // The authored cut keeps wall-clock time if a GPU skips a frame; manual input stays capped.
     if(!visible||document.hidden||$('dialog').open)return;
     if(film){
@@ -553,10 +556,10 @@ export async function start(item,dir,showHelp){
       }
       bound();
     }
-    if(bar&&!reduced.matches&&(!paused||controlling)){environmentTime+=Math.min(.12,raw);changed=true}
+    if(bar&&!reduced.matches&&(!paused||controlling)){environmentTime+=raw;changed=true}
     if(touchDirty){updateTouch();touchDirty=false}
     if(down.size){
-      const motionDt=film?Math.min(.10,dt):dt;
+      const motionDt=(film||bar)?Math.min(.10,dt):dt;
       const s=motionDt*5*policy.speed;
       const side=key('KeyD','ArrowRight')-key('KeyA','ArrowLeft');
       const ahead=key('KeyW','ArrowUp')-key('KeyS','ArrowDown');

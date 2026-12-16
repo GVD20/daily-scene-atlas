@@ -7,7 +7,7 @@
 - `index.html`、`style.css`：满屏漫游、照片纸片、场记、彩色 / AO 静帧、许可信息；`gallery.js` 和 `gallery.css` 渲染独立的作品墙。
 - `app.js`：加载索引、场记和对话框。`viewer.js`：Three.js、循环路径、手势、键盘和降级。`lighting.js`：默认 glTF/PBR 路径及作品专用光照；不同作品不复用专用光束或大气。
 - `vendor/`：已打包的本地引擎及上游 MIT 许可，日常无需更新。没有 CDN 或运行时 npm 依赖。
-- `scenes/index.json`：按创建日期从新到旧排列的目录名数组；根页面展示作品墙，只有进入某个固定链接才请求 Three.js、模型、天空和参考照片。`?scene=YYYY-MM-DD-slug` 是永久链接，旧目录、旧编号不改名、不复用。日更一日一条，唯一例外是 2026-12-15 启动时补登的首期万神殿与初试云海观测站，作品号表示公开登记顺序，不改原创建时间。2026-12-16 额外接到《末班信号》的单独委托，标记为 special，与原日更共享日期，不代表增加每日配额或日程。路径全部使用相对 URL，以兼容 GitHub Pages 仓库子路径。
+- `scenes/index.json`：按创建日期从新到旧排列的目录名数组；根页面展示作品墙，只有进入某个固定链接才请求 Three.js、模型、天空和参考照片。`?scene=YYYY-MM-DD-slug` 是永久链接，旧目录、旧编号不改名、不复用。日更保持一日一条；2026-12-15 启动时补登了首期万神殿与初试云海观测站，作品号表示公开登记顺序，不改原创建时间。2026-12-16 额外接到《末班信号》的单独委托，标记为 special，与原日更共享日期，不代表增加每日配额或日程。路径全部使用相对 URL，以兼容 GitHub Pages 仓库子路径。
 - `scenes/YYYY-MM-DD-slug/`：本期唯一公开资产目录，含 `scene.json`、`scene.glb`、彩色与独立 AO 白模静帧、可选细节图、天空全景和授权缩图。工程、临时烘焙图、原始下载、日志和工作笔记置于仓库外。
 - `tools/validate.py`：Python 标准库检查并可登记一期。`tools/bake-static.py`：普通静态场景的 Cycles 转移起点。`tools/bake-pantheon.py`：针对首期原始工程的高保真分组转移。`tools/engine.js`：引擎构建入口。
 
@@ -80,15 +80,16 @@ OPENBLAS_NUM_THREADS=1 blender -b "$SOURCE" --disable-autoexec -t 2 --python-exi
 ```sh
 blender -b "$SOURCE" --disable-autoexec -t 2 --python-exit-code 42 \
   -P tools/bake-floating-bar.py -- "$WORK" --size 1536 --samples 10 --threads 2
-"$DEPS/node_modules/.bin/gltf-transform" meshopt "$WORK/scene.glb" "$WORK/web.glb" \
+"$DEPS/node_modules/.bin/gltf-transform" meshopt "$WORK/scene.glb" "$WORK/web-packed.glb" \
   --quantization-volume mesh --quantize-position 16 --quantize-texcoord 15
+python3 tools/strip-glb-image-metadata.py "$WORK/web-packed.glb" "$WORK/web.glb"
 blender -b "$SOURCE" --disable-autoexec -t 2 --python-exit-code 42 \
   -P tools/check-floating-camera.py -- "$SCENE_MANIFEST"
 ```
 
 - 分区用 Cycles Combined 在原工程材质和灯光下烘焙颜色、直射、三次漫反弹与发光。合并前保留原物体坐标、生成坐标与独立噪声种子，不把众多木构件纹理抹成单色。透明窗和玻璃器皿的厚度、液面、部分薄雾细节独立导出，排除容积交界面与毫米级凝结水珠，微小远处几何使用较轻网格；CRT 保留原作者绘制的独立荧光纹理。网页天空可由 `tools/export-floating-sky.py` 从原场景生成的浮点全景和相同 AgX 曝光导出。浏览器按材质 IOR 和色彩近似 Fresnel；硬件 WebGL 以低分辨率镜像当前三维模型呈现水上倒影，低端软件渲染保留实时海浪与天光，不跑二次场景通道。水面不是 Cycles 逐帧动画，也不是照片投影。
 - `lighting:"floating-bar"` 读取明确的 `sea` 颜色与太阳向量。外景使用限角主体环绕，`inside` 是眼高、有限角度且位置锁定的一份普通 `camera` 配置。门形按钮在同一模型内切换；视角按钮不激活 3D 手势。验收外景自动回环、室内各个预设视线、两视角原生滚动/短触碰、手机窄屏、减弱动态和无 WebGL 的静帧。
-- 可选 `videos` 每条写 `file,poster,label,description,width,height`。优先 H.264/MP4（有单独授权才公开发布）和 Fast Start，贴做好的本期海报。保持 `controls`、`playsinline`、`preload="none"`，不能自动播放或从画廊首页请求影片。单一影片低于 64 MB、总影片低于 112 MB；独立于场景静态资产预算。首发不以影片是否完成为前提。
+- 可选 `videos` 每条写 `file,poster,label,description,width,height`。优先 H.264/MP4（有单独授权才公开发布）和 Fast Start，贴做好的本期海报。保持 `controls`、`playsinline`、`preload="none"`，不能自动播放或从画廊首页请求影片。图像在重新编码时去除 EXIF、XMP、ICC、评论和源文件标记，内嵌 JPEG 同样核对；影片移除无关容器标签后再发布。单一影片低于 64 MB、总影片低于 112 MB；独立于场景静态资产预算。首发不以影片是否完成为前提。
 
 **仅更新引擎时**：Node 24，外部构建目录内固定版本，检查并同步 MIT 声明。
 
