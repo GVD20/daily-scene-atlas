@@ -15,7 +15,9 @@ export async function start(item,dir){
   const rad=Math.PI/180;
   let phase=0,yaw=0,pitch=0,changed=true,visible=true,running=true,paused=false,transition=null;
   const reduced=matchMedia('(prefers-reduced-motion:reduce)');
-  const down=new Set(), touches=new Map();
+  const down=new Set(), fingers=new Map();
+  const pointer=new T.Vector2(), picker=new T.Raycaster();
+  let mouse=null,gesture=null,touchDirty=false;
   function resize(){
     const w=stage.clientWidth,h=stage.clientHeight;
     renderer.setPixelRatio(Math.min(devicePixelRatio,1.65,Math.sqrt((software?560000:1900000)/(w*h))));
@@ -80,7 +82,8 @@ export async function start(item,dir){
   const {scene:model}=await loader.loadAsync(dir+item.model,e=>{
     if(e.total)$('status').textContent='正在载入 '+Math.round(e.loaded/e.total*100)+'%';
   });
-  applyLighting(scene,model,item,software);
+  $('status').textContent='准备场景…';
+  await applyLighting(scene,model,item,software,dir,renderer);
   scene.add(model);
   function draw(){
     camera.rotation.set(pitch,-yaw,0,'YXZ');
@@ -108,30 +111,97 @@ export async function start(item,dir){
     canvas.style.touchAction='auto';
   });
   canvas.addEventListener('webglcontextrestored',()=>location.reload());
+  function syncCamera(){
+    camera.rotation.set(pitch,-yaw,0,'YXZ');
+    camera.updateMatrixWorld(true);
+  }
+  function ndc(x,y){
+    const r=canvas.getBoundingClientRect();
+    return pointer.set(2*(x-r.left)/r.width-1,1-2*(y-r.top)/r.height);
+  }
+  function direction(x,y){
+    const p=ndc(x,y);
+    return new T.Vector3(p.x,p.y,.5).unproject(camera).sub(camera.position).normalize();
+  }
+  function touchState(){
+    const [a,b]=fingers.values();
+    if(!b)return {x:a.x,y:a.y,n:1,span:1,angle:0};
+    const dx=b.x-a.x,dy=b.y-a.y;
+    return {x:(a.x+b.x)*.5,y:(a.y+b.y)*.5,n:2,span:Math.max(10,Math.hypot(dx,dy)),angle:Math.atan2(dy,dx)};
+  }
+  function beginGesture(){
+    if(!fingers.size){gesture=null;return}
+    syncCamera();
+    const start=touchState();
+    const limit=spec.anchorFar??40,near=spec.anchorNear??1,defaultDepth=spec.anchorDepth??11;
+    const id=ndc(start.x,start.y);
+    picker.setFromCamera(id,camera);
+    picker.near=near;picker.far=limit;
+    const hit=picker.intersectObject(model,true)[0];
+    const anchor=hit?.point.clone()||picker.ray.at(defaultDepth,new T.Vector3());
+    gesture={...start,anchor, distance:camera.position.distanceTo(anchor),yaw,near,limit};
+  }
+  function updateTouch(){
+    if(!gesture||!fingers.size)return;
+    const cur=touchState(),start=gesture;
+    if(cur.n!==start.n)return;
+    const dx=cur.x-start.x,dy=cur.y-start.y;
+    const scale=cur.n===2?cur.span/start.span:1;
+    const angle=cur.n===2?Math.atan2(Math.sin(cur.angle-start.angle),Math.cos(cur.angle-start.angle)):0;
+    if(!(Math.hypot(dx,dy)>1 || Math.abs(scale-1)>.006 || Math.abs(angle)>.008))return;
+    pause(true);
+    // Rotate about the world-up axis around the point under the fingers,
+    // not the centre of the screen. Recompute the ray toward the *moving*
+    // centroid after changing the camera direction.
+    yaw=start.yaw+angle;
+    syncCamera();
+    const d=clamp(start.distance/scale,start.near,start.limit);
+    const ray=direction(cur.x,cur.y);
+    camera.position.copy(start.anchor).addScaledVector(ray,-d);
+    bound();
+  }
   canvas.oncontextmenu=e=>e.preventDefault();
   canvas.onpointerdown=e=>{
-    canvas.focus({preventScroll:true});canvas.setPointerCapture(e.pointerId);
-    touches.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    canvas.focus({preventScroll:true});
+    canvas.classList.remove('keyboard-focus');
+    canvas.setPointerCapture(e.pointerId);
+    const p={x:e.clientX,y:e.clientY,id:e.pointerId};
+    if(e.pointerType==='touch'){
+      if(fingers.size===2)return;
+      if(touchDirty)updateTouch();
+      fingers.set(e.pointerId,p);
+      // A changed finger count starts a fresh gesture at the current view.
+      // Respect any last unrendered move only before (not after) changing it.
+      touchDirty=false;beginGesture();
+    }else mouse=p;
   };
-  canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>touches.delete(e.pointerId);
+  const finish=e=>{
+    if(fingers.has(e.pointerId)){
+      if(touchDirty)updateTouch();
+      touchDirty=false;fingers.delete(e.pointerId);beginGesture();
+    }
+    if(mouse?.id===e.pointerId)mouse=null;
+  };
+  canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=finish;
   canvas.onpointermove=e=>{
-    const prev=touches.get(e.pointerId);
-    if(!prev)return;
-    const x=e.clientX,y=e.clientY,dx=x-prev.x,dy=y-prev.y;
+    const x=e.clientX,y=e.clientY;
+    if(e.pointerType==='touch'){
+      if(!fingers.has(e.pointerId))return;
+      fingers.set(e.pointerId,{x,y,id:e.pointerId});
+      touchDirty=true;return;
+    }
+    if(mouse?.id!==e.pointerId)return;
+    const dx=x-mouse.x,dy=y-mouse.y;
     if(!(dx||dy))return;
     pause(true);
     const scale=(spec.speed??1)/canvas.clientHeight;
-    if(touches.size>1){
-      const q=Array.from(touches.values()).find(t=>t!==prev);
-      const dz=Math.hypot(x-q.x,y-q.y)-Math.hypot(prev.x-q.x,prev.y-q.y);
-      move(-dx*scale*6,dz*scale*22,dy*scale*6);
-    }else if(e.shiftKey||e.buttons===2)move(-dx*scale*12,0,dy*scale*12);
+    if(e.shiftKey||e.buttons===2)move(-dx*scale*12,0,dy*scale*12);
     else{
       yaw-=dx*2.2/canvas.clientHeight;
       pitch+=dy*2.2/canvas.clientHeight;
       bound();
     }
-    prev.x=x;prev.y=y;
+    mouse.x=x;mouse.y=y;
   };
   canvas.addEventListener('wheel',e=>{
     if(e.ctrlKey)return;
@@ -144,7 +214,8 @@ export async function start(item,dir){
     e.preventDefault();pause(true);down.add(e.code);
   });
   window.addEventListener('keyup',e=>down.delete(e.code));
-  window.addEventListener('blur',()=>{down.clear();touches.clear()});
+  window.addEventListener('blur',()=>{down.clear();fingers.clear();gesture=null;mouse=null});
+  window.addEventListener('keydown',e=>{if(e.key==='Tab')canvas.classList.add('keyboard-focus')});
   const key=(...names)=>Number(names.some(k=>down.has(k)));
   let last=performance.now();
   function tick(now){
@@ -165,6 +236,7 @@ export async function start(item,dir){
       }
       bound();
     }
+    if(touchDirty){updateTouch();touchDirty=false}
     if(down.size){
       const s=dt*5*(spec.speed??1);
       move(s*(key('KeyD','ArrowRight')-key('KeyA','ArrowLeft')),s*(key('KeyW','ArrowUp')-key('KeyS','ArrowDown')),s*(key('KeyE')-key('KeyQ')));

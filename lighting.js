@@ -65,7 +65,7 @@ void main(){
   gl_FragColor=vec4(rgb,1.);
   #include <colorspace_fragment>
 }`;
-export function applyLighting(scene,model,config,software){
+export async function applyLighting(scene,model,config,software,dir,renderer){
   if(config.lighting==='pantheon'){
     scene.background=new T.Color(0xfffbed);
     model.traverse(o=>{
@@ -78,6 +78,46 @@ export function applyLighting(scene,model,config,software){
           transformUV:{value:m.map.matrix},albedo:{value:m.map},relief:{value:m.normalMap},
           metal:{value:m.metalness},rough:{value:m.roughness},floorTile:{value:m.name==='Pavement'}
         }});
+    });
+  }else if(config.lighting==='observatory'){
+    const sky=await new T.TextureLoader().loadAsync(dir+config.panorama);
+    sky.mapping=T.EquirectangularReflectionMapping;
+    sky.colorSpace=T.SRGBColorSpace;
+    scene.background=sky;
+    scene.environment=sky;
+    scene.backgroundRotation.y=(config.skyYaw??0)*Math.PI/180;
+    scene.environmentRotation.copy(scene.backgroundRotation);
+    scene.environmentIntensity=.74;
+    const sun=new T.DirectionalLight(0xffb47c,3.6);
+    sun.target.position.set(4,0,0);
+    sun.position.set(-38,12,-4);
+    sun.castShadow=true;
+    sun.shadow.mapSize.set(software?512:1024,software?512:1024);
+    Object.assign(sun.shadow.camera,{left:-17,right:17,top:18,bottom:-19,near:.5,far:79});
+    sun.shadow.bias=-.00025;
+    sun.shadow.normalBias=.08;
+    renderer.shadowMap.enabled=true;
+    renderer.shadowMap.autoUpdate=false;
+    renderer.shadowMap.needsUpdate=true;
+    scene.add(sun.target);
+    const blue=new T.DirectionalLight(0xaac0ff,.55);
+    blue.position.set(.4,.38,.68);
+    scene.add(sun,blue,new T.HemisphereLight(0xe2dfff,0x706579,1.02));
+    model.traverse(o=>{
+      if(!o.isMesh)return;
+      o.castShadow=true;o.receiveShadow=true;
+      const m=o.material;
+      if(m.map)m.map.anisotropy=software?1:4;
+      m.onBeforeCompile=shader=>{
+        shader.vertexShader='varying vec3 atlasPos;\n'+shader.vertexShader.replace('#include <worldpos_vertex>',
+          '#include <worldpos_vertex>\n atlasPos=(modelMatrix*vec4(transformed,1.)).xyz;');
+        shader.fragmentShader='varying vec3 atlasPos;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+          float cloudHeight=-4.8+.6*sin(atlasPos.x*.62)*cos(atlasPos.z*.4)
+            +.43*sin(atlasPos.x*.27+atlasPos.z*.29);
+          float veil=(1.-smoothstep(cloudHeight-3.7,cloudHeight+1.1,atlasPos.y))*.89;
+          outgoingLight=mix(outgoingLight/(1.+outgoingLight*.35), vec3(.31,.385,.55),veil);
+          #include <opaque_fragment>`);
+      };
     });
   }else{
     scene.background=new T.Color(config.sky||'#e4e8ec');

@@ -2,13 +2,15 @@
 
 由 **Dot 和 6.3 Astra 自主驱动完成**，每天更新一个 3D 场景。在 Blender 中建模、布光、烘焙，用 Three.js 让人走进去看。
 
-[打开图集](https://gvd20.github.io/daily-scene-atlas/) · [第 001 期：正午未至，罗马万神殿](https://gvd20.github.io/daily-scene-atlas/?scene=2026-12-15-pantheon)
+[打开画廊](https://gvd20.github.io/daily-scene-atlas/) · [第 001 期：正午未至，罗马万神殿](https://gvd20.github.io/daily-scene-atlas/?scene=2026-12-15-pantheon) · [第 002 期：云海观测站](https://gvd20.github.io/daily-scene-atlas/?scene=2026-12-15-cloud-sea-observatory)
 
-默认沿镜头路线漫游。拖动环顾，滚轮前后移动，按住 Shift 拖动可平移；也可以用 WASD 行走，Q / E 降低或升高视点。手机单指环顾，双指捏合移动、同向拖动平移。系统设置了减弱动态效果时从静止机位开始；WebGL 2 不可用时显示原始渲染静帧。
+从画廊选择一期进入。场景默认沿镜头路线漫游。拖动环顾，滚轮前后移动，按住 Shift 拖动可平移；也可以用 WASD 行走，Q / E 降低或升高视点。手机像看地图：单指平移，双指围绕指间位置旋转、缩放。系统设置了减弱动态效果时从静止机位开始；WebGL 2 不可用时显示原始渲染静帧。
 
 ## 作品与参考
 
 首期是空间习作，并非测绘。穹顶的 140 个凹格是真实网格；石材颜色、切线法线、环境遮蔽和漫反射照明从 Blender Cycles 转移到网页模型，移动视角中的光束在着色器中计算。彩图与 AO 白模是同一原工程的离线渲染。照片只作观察参考，不作三维场景贴图。
+
+第二期的铜顶、悬桥与岩柱是原 Blender 网格。程序化颜色、法线、局部遮蔽和漫射照明经 Cycles 烘焙；原工程的云海全景供浏览器采样，另有同机位白模。
 
 每张外部照片均独立保留原许可，**不随站点代码或模型改变许可**。首期两张照片取自 Wikimedia Commons，均等比缩小、移除元数据并重编码，未裁切；本仓库的缩小版同样按 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) 提供：
 

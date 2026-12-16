@@ -45,6 +45,7 @@ def validate(slug):
     if item.get('reading'):check(http(item['reading']['url']),'Invalid source link')
     stats=glb(file(folder,item['model']))
     file(folder,item['poster'])
+    if item.get('panorama'):file(folder,item['panorama'])
     check(len(item['stills'])>=2 and any('AO' in s['label'] for s in item['stills']),'Need colour and AO stills')
     for s in item['stills']:
         file(folder,s['file']);check(solid(s['alt']) and solid(s['label']),'Missing still label')
@@ -66,6 +67,7 @@ def validate(slug):
             x0,x1,z0,z1=bounds['box'];check(x0<=x<=x1 and z0<=z<=z1,'Camera key outside box')
     check('radius' in bounds or 'box' in bounds,'Missing movement bounds')
     expected={item['model'],item['poster'],'scene.json'}|{s['file'] for s in item['stills']+item['references']}
+    if item.get('panorama'):expected.add(item['panorama'])
     check({f.name for f in folder.iterdir()}==expected,'Remove unlisted assets in '+slug)
     check(sum(i.stat().st_size for i in folder.iterdir())<16_000_000,'Scene exceeds 16 MB')
     print(slug,stats)
@@ -77,7 +79,11 @@ def run():
     index=SCENES/'index.json';ids=read(index)
     if args.add and args.add not in ids:ids.insert(0,args.add)
     check(ids and len(set(ids))==len(ids),'Empty or duplicate index')
-    check(ids==sorted(ids,reverse=True),'Keep the latest scene first')
+    check([s[:10] for s in ids]==sorted((s[:10] for s in ids),reverse=True),'Keep the latest scene first')
+    seed={'2026-12-15-pantheon','2026-12-15-cloud-sea-observatory'}
+    for d in {s[:10] for s in ids}:
+        same={s for s in ids if s[:10]==d}
+        check(len(same)<=1 or same==seed,'Only the two original 15 Dec launch issues can share a date')
     check(set(ids)=={d.name for d in SCENES.iterdir() if d.is_dir()},'Index/folder mismatch')
     numbers=[validate(s) for s in ids]
     check(len(set(numbers))==len(ids) and numbers==sorted(numbers,reverse=True),'Duplicate/out-of-order issue numbers')

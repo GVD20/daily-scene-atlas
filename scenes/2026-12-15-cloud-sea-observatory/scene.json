@@ -1,0 +1,42 @@
+{
+  "number": 2,
+  "created": "2026-12-15T19:47:07+08:00",
+  "title": "Cloud Sea",
+  "name": "云海观测站",
+  "location": "虚构场景",
+  "subtitle": "暮光观测",
+  "text": "夕阳照亮合拢一半的铜穹顶。越过玄武岩柱，沿悬桥望向另一端的实验舱，窗里的光已经亮了。",
+  "note": "观测站架在一整片柱状玄武岩上，主楼为旋转铜穹顶，旁边是靠钢桁架连接的实验舱。网页保留了这些原始网格，并把 Cycles 的石材纹理和空气层转移到实时场景。远处的云海和山脊来自 Blender 的全景渲染。",
+  "model": "scene.glb",
+  "poster": "main.webp",
+  "panorama": "sky.webp",
+  "skyYaw": 0,
+  "galleryFocus": "48% 52%",
+  "stills": [
+    {"file":"main.webp","label":"彩色","alt":"暮光中的铜顶观测室、玄武岩柱和云海"},
+    {"file":"white-ao.webp","label":"AO 白模","alt":"移去颜色与天空后的观测站遮蔽白模"},
+    {"file":"detail.webp","label":"悬桥","alt":"从实验舱附近看桁架悬桥和铜顶主楼"}
+  ],
+  "references": [],
+  "lighting": "observatory",
+  "camera": {
+    "duration": 72,
+    "fov": 52,
+    "mobileFov": 65,
+    "speed": 1.3,
+    "anchorNear": 1,
+    "anchorFar": 70,
+    "anchorDepth": 21,
+    "bounds": {"box": [-34, 52, -37, 54], "height": [0.7, 27]},
+    "keys": [
+      [4,8.0,41,0,-11],
+      [-8,8,29,23,-12],
+      [-11.7,6.8,18,36,-14],
+      [0,4.5,14,18,-12],
+      [10.1,3.4,7.7,-42,-6],
+      [19,6.6,12,-46,-13],
+      [29,9.3,17,-55,-14],
+      [24,12.3,31,-32,-15]
+    ]
+  }
+}

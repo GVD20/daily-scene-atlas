@@ -10,6 +10,7 @@
   "reading": {"text": "建筑资料 · Rome Tourism", "url": "https://www.turismoroma.it/en/places/pantheon"},
   "model": "scene.glb",
   "poster": "main.webp",
+  "galleryFocus": "50% 34%",
   "stills": [
     {"file":"main.webp","label":"彩色","alt":"从圆厅望向穹顶，日光落在右侧的墙上"},
     {"file":"white-ao.webp","label":"AO 白模","alt":"同一机位的环境遮蔽白模"},

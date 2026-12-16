@@ -19,8 +19,8 @@ header,.foot{display:flex;align-items:center;justify-content:space-between;posit
 header{top:max(24px,env(safe-area-inset-top));pointer-events:none}
 header>*{pointer-events:auto}
 .brand{display:flex;align-items:center;gap:11px;font:normal 25px/1 var(--serif);letter-spacing:-.035em;text-decoration:none}
-#archive{gap:10px;min-height:44px;padding:0 12px;font-size:13px;letter-spacing:.09em}
-#archive svg{width:16px;height:16px}
+
+
 #scraps{position:absolute;right:calc(var(--pad) + 1%);bottom:20%;width:clamp(140px,13vw,250px)}
 .scrap{display:block;position:relative;background:#fdf9ee;box-shadow:0 8px 23px #11080057;width:100%;padding:6px 6px 9px;transform:rotate(7deg);transition:transform .25s}
 .scrap:first-child{transform:rotate(-8deg) translateX(-23%);margin-bottom:-13%}
@@ -31,21 +31,21 @@ header>*{pointer-events:auto}
 .plate{position:absolute;left:var(--pad);bottom:clamp(116px,15vh,205px);right:28%;pointer-events:none;text-shadow:0 1px 20px #1310074d}
 .eyebrow{font:12px/1.4 var(--mono);text-transform:uppercase;letter-spacing:.15em;display:flex;align-items:center;gap:15px}
 .eyebrow i{display:inline-block;width:48px;height:1px;background:currentColor;opacity:.67}
-.plate .eyebrow{color:var(--gold)}
+
 h1{font:normal clamp(68px,min(9.9vw,16vh),200px)/1 var(--serif);letter-spacing:-.055em;margin:.08em 0 .15em -.03em}
 .meta{display:flex;align-items:center;gap:22px;font-size:16px;letter-spacing:.16em}
 #date{font:13px var(--mono);letter-spacing:.08em;opacity:.8}
 .foot{bottom:max(20px,env(safe-area-inset-bottom));border-top:1px solid #fff6e74f;padding-top:14px;font-size:13px;letter-spacing:.08em}
 .foot button{min-width:44px;min-height:44px}
-.foot button:hover,.foot a:hover,#archive:hover{color:var(--gold)}
+.foot button:hover,.foot a:hover{color:var(--gold)}
 #controls,.right,#more{display:flex;align-items:center;gap:6px}
 #controls{margin-left:-8px}
-#mode{margin-right:12px}
+
 #toggle{border:1px solid #fff7;border-radius:50%;margin-right:7px}
 #toggle svg{height:17px}
 #more{position:absolute;left:50%;transform:translateX(-50%);text-decoration:none;min-height:44px}
-#more svg{height:16px}
-.right{margin-right:-9px}#hint{opacity:.75;margin-right:12px}
+
+.right{margin-right:-9px}
 #notes,#sources,footer{max-width:1560px;margin:auto;padding:clamp(46px,7vw,112px) var(--pad)}
 #notes{display:grid;grid-template-columns:.9fr 1fr;gap:9%;align-items:center}
 #notes .eyebrow,#sources .eyebrow{color:#91633b}
@@ -77,12 +77,8 @@ body:has(dialog[open]){overflow:hidden}
 #content .info{margin-top:16px}
 #content h2{font-size:29px;margin:4px 40px 24px 0}
 #content p{font-size:14px}
-.issue{display:flex;align-items:center;gap:18px;text-decoration:none;border-top:1px solid var(--line);padding:16px 44px 0 0;margin-top:16px;min-width:min(55vw,420px)}
-.issue img{width:73px;height:80px;object-fit:cover}
-.issue b{display:block;font:normal 25px var(--serif)}
-.issue small{font:11px var(--mono);color:#755a38}
 #stage:fullscreen, #stage.immersive{height:100dvh;min-height:0}
-#stage:is(:fullscreen,.immersive) :is(.plate,header,#more,#scraps,#hint){display:none}
+#stage:is(:fullscreen,.immersive) :is(.plate,header,#more,#scraps){display:none}
 #stage:is(:fullscreen,.immersive) .shade{background:linear-gradient(0deg,#0007,transparent 15%)}
 #stage:is(:fullscreen,.immersive) .foot{border:0}
 #stage.immersive{position:fixed;inset:0;z-index:2}
@@ -93,9 +89,9 @@ body:has(.immersive){overflow:hidden}
 @media(max-width:760px){
  :root{--pad:22px}
  .brand{font-size:20px;gap:7px}.brand img{width:34px}
- #archive{padding:0;font-size:12px;gap:6px}
+
  header{top:max(12px,env(safe-area-inset-top))}
- #hint{display:none}
+
  #stage{min-height:450px}
  .plate{bottom:122px;right:4%}
  .eyebrow{font-size:10px;letter-spacing:.12em;gap:10px}.eyebrow i{width:32px}
@@ -105,8 +101,8 @@ body:has(.immersive){overflow:hidden}
  .scrap{padding:3px 3px 5px}
  .scrap:first-child{margin-bottom:-30%;transform:translateX(-34%) rotate(-8deg)}
  .foot{bottom:max(12px,env(safe-area-inset-bottom));padding-top:9px;font-size:12px;gap:3px}
- #controls{margin:0;gap:0}#mode{margin-right:0}#toggle{margin-right:8px}
- #tips{display:none}#more{position:static;transform:none;gap:1px}
+ #controls{margin:0;gap:0}
+
  #notes,#credits{grid-template-columns:1fr;gap:32px}
  #created{margin-top:18px}
  #print{height:min(114vw,68vh)}
@@ -115,5 +111,36 @@ body:has(.immersive){overflow:hidden}
  #status{max-width:46%;line-height:1.5}
  footer{font-size:12px}
 }
-@media(max-height:600px) and (orientation:landscape){#stage{height:100dvh;min-height:320px}header{top:5px}.plate{bottom:77px}h1{font-size:52px}.foot{bottom:8px;padding-top:5px}#scraps{width:92px;top:27%;right:8%}#hint{display:none}}
+@media(max-height:600px) and (orientation:landscape){#stage{height:100dvh;min-height:320px}header{top:5px}.plate{bottom:77px}h1{font-size:52px}.foot{bottom:8px;padding-top:5px}#scraps{width:92px;top:27%;right:8%}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+/* Keep chrome quiet so the photograph and architecture supply the texture. */
+.sr-only{position:absolute!important;overflow:hidden;width:1px;height:1px;padding:0;margin:-1px;clip-path:inset(50%);white-space:nowrap}
+.scene-place{font-size:clamp(13px,1.45vw,18px);color:var(--gold)}
+#stage h1{max-width:100%;font-size:clamp(55px,min(9.8vw,16vh),200px)}
+.meta{letter-spacing:.04em}
+#date{font-size:13px;line-height:1.4;letter-spacing:0}
+.foot{border-top:0;gap:8px;pointer-events:none}
+.foot>*{pointer-events:auto}
+#controls,.right{margin:0}
+#controls{gap:6px}
+#controls button,.right button,#more,#backGallery,.gallery-head>a:nth-child(2){
+ display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;min-height:44px;min-width:44px;
+ width:44px;height:44px;border-radius:50%;background:#25201bbb;border:1px solid #fff4;
+ backdrop-filter:blur(11px);margin:0;
+}
+#controls button:hover,.right button:hover,#more:hover,#backGallery:hover{background:#fff6e4;color:#21190f}
+#controls button svg,#more svg{height:19px;width:19px}
+#more{left:auto;right:54px;transform:none}
+#stage:fullscreen .foot,#stage.immersive .foot{bottom:18px}
+#stage #more{position:absolute}
+#world:not(.keyboard-focus):focus{outline:none}
+#world.keyboard-focus:focus-visible{outline:2px solid #e3a757;outline-offset:-4px}
+.section-title{font:normal 26px/1.2 var(--serif);margin:0}
+@media(max-width:760px){
+ #stage h1{font-size:clamp(48px,15vw,87px)}
+ #date{font-size:12px}
+ #controls{gap:5px}
+ #backGallery{font-size:inherit}
+}
+
+.noscript{padding:var(--pad)}

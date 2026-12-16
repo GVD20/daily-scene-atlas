@@ -3,6 +3,6 @@ export { WebGLRenderer, PerspectiveCamera, Scene, Vector3, Vector2, Color,
   ShaderMaterial, DoubleSide, HemisphereLight, DirectionalLight, CatmullRomCurve3,
   LinearFilter, WebGLRenderTarget, LinearMipmapLinearFilter, Plane,
   Matrix4, Vector4, OrthographicCamera, MeshDepthMaterial, DepthTexture,
-  UnsignedIntType, NearestFilter } from 'three';
+  UnsignedIntType, NearestFilter, TextureLoader, EquirectangularReflectionMapping, SRGBColorSpace, Raycaster } from 'three';
 export { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 export { MeshoptDecoder } from 'meshoptimizer';
