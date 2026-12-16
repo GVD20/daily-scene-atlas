@@ -12,7 +12,7 @@ export async function start(item,dir,showHelp){
   }
   function sleep(){if(frame)cancelAnimationFrame(frame);frame=0;last=0}
   function invalidate(){changed=true;requestDraw()}
-  const renderer=new T.WebGLRenderer({canvas,antialias:!item.cinema||!mobile,alpha:false,
+  const renderer=new T.WebGLRenderer({canvas,antialias:!mobile||(item.lighting==='pantheon'&&devicePixelRatio<1.4),alpha:false,
     powerPreference:mobile?'default':'high-performance',preserveDrawingBuffer:false});
   // Keep CPU-only WebGL implementations usable without penalising real GPUs.
   const gl=renderer.getContext(),info=gl.getExtension('WEBGL_debug_renderer_info');
@@ -69,8 +69,9 @@ export async function start(item,dir,showHelp){
   const glide=new Glide(),wheelDose=new WheelDose();
   function resize(){
     const w=Math.max(1,stage.clientWidth),h=Math.max(1,stage.clientHeight);
-    const budget=film?(software?390000:mobile?830000:1790000)*(lowQuality ? .56 : 1):
-      bar?(software?420000:mobile?920000:1750000):software?560000:1900000;
+    const area=film?(software?390000:mobile?830000:1790000):
+      bar?(software?420000:mobile?920000:1750000):software?(mobile?126000:440000):1900000;
+    const budget=area*(lowQuality?.56:1);
     renderer.setPixelRatio(Math.min(devicePixelRatio,(film||bar)&&mobile?1.28:1.65,Math.sqrt(budget/(w*h))));
     renderer.setSize(w,h,false);
     camera.aspect=w/h;
@@ -556,17 +557,17 @@ export async function start(item,dir,showHelp){
     if(!running||!visible||document.hidden||suspended||modal.open){last=0;return}
     const raw=last?Math.max(0,(now-last)/1000):1/60,dt=(film||bar)?raw:Math.min(.08,raw);last=now;
     // The authored cut keeps wall-clock time while the stage is visible.
+    if((!paused||controlling)&&!lowQuality&&raw<1){
+      const measured=Math.min(.4,raw);
+      slowTime+=raw>(mobile?.052:.045)?measured:0;metricTime+=measured;
+      if(metricTime>3.2){
+        if(slowTime/metricTime>.65){lowQuality=true;resize()}
+        slowTime=0;metricTime=0;
+      }
+    }
     if(film){
       if(!reduced.matches&&(!paused||controlling)){
         environmentTime+=dt;changed=true;
-      }
-      if(!paused&&!lowQuality&&!software&&raw<1){
-        const measured=Math.min(.5,raw);
-        slowTime+=raw>.045?measured:0;metricTime+=measured;
-        if(metricTime>3.2){
-          if(slowTime/metricTime>.64){lowQuality=true;resize()}
-          slowTime=0;metricTime=0;
-        }
       }
       if(!paused){
         if(transition){
