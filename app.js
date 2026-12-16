@@ -81,6 +81,7 @@ async function mount(){
     $('full').setAttribute('aria-label',$('full').title=full?'退出全屏':'全屏');
   }
   $('full').onclick=async()=>{
+    stage.dispatchEvent(new Event('atlas:release-control'));
     if(document.fullscreenElement)await document.exitFullscreen();
     else if(stage.classList.contains('immersive'))stage.classList.remove('immersive');
     else {

@@ -49,7 +49,7 @@
     <div id="exhibit" hidden>
     <section id="stage" aria-label="三维场景">
       <img id="cover" alt="" fetchpriority="high">
-      <canvas id="world" tabindex="0" aria-label="三维场景"></canvas>
+      <canvas id="world" tabindex="0" title="点击画面即可操控" aria-label="三维场景。按 Enter 或空格开始操控"></canvas>
       <div class="shade"></div>
       <header>
         <a class="brand" href="./" aria-label="每日一景首页"><img src="mark.svg" alt="" width="44" height="44">Daily Scene Atlas</a>
@@ -65,6 +65,9 @@
       </div>
       <div class="foot">
         <div id="controls" hidden>
+          <button id="release3d" type="button" aria-controls="world" title="退出操控" hidden>
+            <svg aria-hidden="true"><use href="#close"/></svg><span>退出操控</span>
+          </button>
           <button id="toggle" aria-label="暂停漫游"><svg><use href="#pause"/></svg></button>
           <span id="mode" class="sr-only" role="status">自动漫游</span>
           <button id="reset" title="回到起点" aria-label="回到起点"><svg><use href="#home"/></svg></button>
