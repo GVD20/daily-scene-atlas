@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {Glide,WheelDose,angleDelta,wheelPixels} from '../gesture-motion.js';
 import {cameraPolicy,orbitPinch,orbitScreenPoint} from '../camera-policy.js';
-const near=(a,b,tol=.001)=>assert.ok(Math.abs(a-b)<=tol,\`${a} vs ${b}\`);
+const near=(a,b,tol=.001)=>assert.ok(Math.abs(a-b)<=tol,a+" vs "+b);
 near(angleDelta(-3.12,3.12),.0431853);
 assert.equal(wheelPixels(3,1,500),48);
 assert.equal(wheelPixels(1,2,500),500);
