@@ -141,7 +141,7 @@
       "file": "fpv.mp4",
       "poster": "main.webp",
       "label": "新世界 · FPV 短片",
-      "description": "12 秒 Cycles 离线短片。从屋顶降到商店街，再沿通天阁跃回天际。上方可操控的是另一条实时飞行路线。",
+      "description": "12 秒 Cycles 离线短片。从屋顶降到商店街，再沿通天阁跃回天际。上方展厅为实时渲染，不播放这段影片。",
       "width": 1280,
       "height": 720
     }

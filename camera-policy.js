@@ -61,9 +61,9 @@ export function orbitScreenPoint(point,target,yaw,pitch,radius,viewportHeight,fo
   const focal=viewportHeight*.5/Math.tan(fov*rad*.5);
   return [focal*(cy*x+sy*z)/depth,-focal*(-sy*sp*x+cp*y+cy*sp*z)/depth];
 }
-export function grabOrbit(policy,point,yaw,pitch,radius,dx,dy,height,fov){
+export function grabOrbit(policy,point,yaw,pitch,radius,dx,dy,height,fov,projectLens){
   const epsilon=.0008;
-  const project=(a,b)=>orbitScreenPoint(point,policy.target,a,b,radius,height,fov);
+  const project=(a,b)=>projectLens?projectLens(point,a,b,radius):orbitScreenPoint(point,policy.target,a,b,radius,height,fov);
   const from=project(yaw,pitch),a=project(yaw+epsilon,pitch),b=project(yaw,pitch+epsilon);
   const [ax,ay]=a.map((v,i)=>(v-from[i])/epsilon),[bx,by]=b.map((v,i)=>(v-from[i])/epsilon);
   // Damped least squares in screen space keeps grabs near the optical
@@ -85,11 +85,12 @@ export function grabOrbit(policy,point,yaw,pitch,radius,dx,dy,height,fov){
 
 // Preserve the object under the two fingers as far as a subject-locked
 // orbit allows. A little screen-space residual keeps deliberate twist.
-export function orbitPinch(policy,point,yaw,pitch,radius,nextRadius,twist,dx,dy,height,fov){
-  const before=orbitScreenPoint(point,policy.target,yaw,pitch,radius,height,fov);
+export function orbitPinch(policy,point,yaw,pitch,radius,nextRadius,twist,dx,dy,height,fov,projectLens){
+  const project=(a,b,r)=>projectLens?projectLens(point,a,b,r):orbitScreenPoint(point,policy.target,a,b,r,height,fov);
+  const before=project(yaw,pitch,radius);
   const view=policy.orbit(yaw+twist,pitch,nextRadius);
-  const r=policy.orbitDistance(view.pos),after=orbitScreenPoint(point,policy.target,view.yaw,view.pitch,r,height,fov);
+  const r=policy.orbitDistance(view.pos),after=project(view.yaw,view.pitch,r);
   const weight=twist ? .72 : 1;
   return grabOrbit(policy,point,view.yaw,view.pitch,r,(before[0]+dx-after[0])*weight,
-    (before[1]+dy-after[1])*weight,height,fov);
+    (before[1]+dy-after[1])*weight,height,fov,projectLens);
 }

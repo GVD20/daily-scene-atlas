@@ -21,7 +21,7 @@ export async function start(item,dir,showHelp){
   if(bar)stage.classList.add('bar-stage');
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(82,1,item.camera.near??.06,item.camera.far??240);
   let cinema,data,osakaLive,film,filmPose,filmTarget,blurCamera,blurPose,blurPass,street=null;
-  let manualCinema=null,aerialIntro=null,environmentTime=0,lowQuality=false,lensZoom=0;
+  let manualCinema=null,aerialView=null,environmentTime=0,lowQuality=false,lensZoom=0;
   const aerialPosition=new T.Vector3();
   if(item.cinema){
     $('status').textContent='准备飞行路线…';
@@ -82,7 +82,7 @@ export async function start(item,dir,showHelp){
   const stageIntersection=new IntersectionObserver(([entry])=>{
     visible=entry.isIntersecting;
     if(entry.intersectionRatio<.16&&controlling)setControl(false);
-    if(!visible){if(aerialIntro&&!controlling)aerialIntro.active=false;sleep()}else requestDraw();
+    if(!visible)sleep();else requestDraw();
   },{threshold:[0,.16]});
   stageIntersection.observe(stage);
   function showMode(manual=false){
@@ -142,7 +142,7 @@ export async function start(item,dir,showHelp){
       transition=!reset&&!reduced.matches&&manualCinema?{
         begin:cinema.copyFilm(cinema.filmPose(),filmPose),time:0
       }:null;
-      manualCinema=null;aerialIntro=null;street=null;stopMotion();
+      manualCinema=null;aerialView=null;street=null;stopMotion();
       paused=false;showMode();invalidate();
       return;
     }
@@ -166,10 +166,24 @@ export async function start(item,dir,showHelp){
   }
   function manualFov(){return clamp((camera.aspect<1?spec.mobileFov:spec.fov)*Math.exp(lensZoom),22,112)}
   function orbitRange(){return policy.orbitDistance((manualCinema==='aerial'?aerialPosition:camera.position).toArray())}
-  function orbitalView(out=filmTarget){
-    camera.position.copy(aerialPosition);
-    camera.rotation.set(pitch,-yaw,0,'YXZ');camera.fov=manualFov();
-    return cinema.cameraFilmPose(camera,orbitRange(),out);
+  const aerialQ=new T.Quaternion(),aerialEuler=new T.Euler(0,0,0,'YXZ'),aerialLocal=new T.Vector3();
+  function aerialRotation(a,b,out){
+    return out.setFromEuler(aerialEuler.set(b,-a,0,'YXZ')).multiply(aerialView.orientation);
+  }
+  function orbitalView(out){
+    const {base,range}=aerialView,ratio=orbitRange()/range;
+    cinema.copyFilm(out,base);
+    out.position.copy(aerialPosition);aerialRotation(yaw,pitch,out.quaternion);
+    out.height=base.height*ratio;out.focus=base.focus*ratio;
+  }
+  function projectAerial(point,a,b,r){
+    const {base,range}=aerialView,ratio=r/range;
+    const p=policy.orbit(a,b,r).pos;
+    const local=aerialLocal.fromArray(point).sub(new T.Vector3(...p))
+      .applyQuaternion(aerialRotation(a,b,aerialQ).invert());
+    const height=base.height*ratio,w=Math.max(.02,1-base.perspective-base.perspective*local.z/(base.focus*ratio));
+    return [canvas.clientHeight*.5*local.x/(height*w)+camera.aspect*canvas.clientHeight*.5*base.shiftX,
+      -canvas.clientHeight*.5*(local.y/(height*w)+base.shiftY)];
   }
   function enterCinemaManual(){
     if(manualCinema)return;
@@ -180,17 +194,15 @@ export async function start(item,dir,showHelp){
       manualCinema='aerial';
       const begin=cinema.copyFilm(cinema.filmPose(),filmPose);
       pose(policy.constrain(P.toArray(),0,0));
-      // Freeze the exact live frame on tap. Do not cut lenses on pointer down.
-      aerialIntro={begin,end:cinema.filmPose(),time:0,active:false};
+      // Keep the exact live lens on tap and through manual orbit. In a parallel
+      // projection a change in orbit distance also scales the visible height.
+      const orientation=new T.Quaternion().setFromEuler(aerialEuler.set(pitch,-yaw,0,'YXZ')).invert().multiply(begin.quaternion);
+      aerialView={base:begin,range:orbitRange(),orientation};
     }else{
       manualCinema='street';
       street={base:cinema.copyFilm(cinema.filmPose(),filmPose),x:0,y:0,zoom:0};
     }
     invalidate();
-  }
-  function beginAerialMotion(){
-    if(!aerialIntro)return;
-    if(reduced.matches)aerialIntro.time=.34;else aerialIntro.active=true;
   }
   function changeStreet(dx,dy,dz=0){
     const f=1.75/Math.max(1,canvas.clientHeight);
@@ -208,19 +220,13 @@ export async function start(item,dir,showHelp){
       cinema.copyFilm(filmPose,street.base);
       streetTurn.setFromEuler(streetEuler.set(street.y,street.x,0,'YXZ'));
       filmPose.quaternion.multiply(streetTurn);filmPose.height*=Math.exp(street.zoom);
-    }else if(manualCinema==='aerial'){
-      if(aerialIntro&&aerialIntro.time<.34){
-        const {begin,end,time}=aerialIntro;
-        orbitalView(end);cinema.blendFilm(filmPose,begin,end,cinema.ease(clamp(time/.34,0,1)));
-      }else{aerialIntro=null;orbitalView(filmPose)}
-    }
+    }else if(manualCinema==='aerial')orbitalView(filmPose);
     cinema.setFilmCamera(camera,filmPose);
   }
   function bound(){pose(policy.constrain(camera.position.toArray(),yaw,pitch))}
   function move(side,fwd,rise){
     if(street){changeStreet(-side*8,-rise*8,-fwd*.05);return}
     if(kind==='look')return;
-    beginAerialMotion();
     if(kind==='orbit'){
       const angular=spec.controls?.angularSpeed??.1;
       pose(policy.orbit(yaw+side*angular,pitch+rise*angular,orbitRange()-fwd));
@@ -309,7 +315,7 @@ export async function start(item,dir,showHelp){
   $('reset').onclick=()=>{
     if(reduced.matches){
       if(controlling)setControl(false);
-      manualCinema=null;aerialIntro=null;street=null;stopMotion();
+      manualCinema=null;aerialView=null;street=null;stopMotion();
       phase=0;environmentTime=0;lensZoom=0;follow(0);pause();invalidate();
     }else resume(true);
   };
@@ -374,7 +380,7 @@ export async function start(item,dir,showHelp){
   function transform(grip,dx,dy,zoom=0,twist=0,pinch=false){
     if(Math.abs(dx)+Math.abs(dy)+Math.abs(zoom)*70+Math.abs(twist)*70<=.003)return;
     const x=grip.x,y=grip.y;
-    grip.x+=dx;grip.y+=dy;pause(true);beginAerialMotion();
+    grip.x+=dx;grip.y+=dy;pause(true);
     const f=2.2/Math.max(1,canvas.clientHeight);
     if(street||kind==='look'){
       cameraPose();
@@ -390,10 +396,10 @@ export async function start(item,dir,showHelp){
         else{yaw+=heading*.87;pitch+=rise*.87;bound()}
       }
     }else if(kind==='orbit'){
-      const range=orbitRange(),fov=manualFov(),h=canvas.clientHeight;
+      const range=orbitRange(),fov=manualFov(),h=canvas.clientHeight,projectLens=aerialView?projectAerial:null;
       if(grip.point){
-        if(pinch||zoom||twist)pose(orbitPinch(policy,grip.point,yaw,pitch,range,range*Math.exp(zoom),twist,dx,dy,h,fov));
-        else pose(grabOrbit(policy,grip.point,yaw,pitch,range,dx,dy,h,fov));
+        if(pinch||zoom||twist)pose(orbitPinch(policy,grip.point,yaw,pitch,range,range*Math.exp(zoom),twist,dx,dy,h,fov,projectLens));
+        else pose(grabOrbit(policy,grip.point,yaw,pitch,range,dx,dy,h,fov,projectLens));
       }else if(pinch||zoom||twist)pose(policy.orbit(yaw+twist,pitch,range*Math.exp(zoom)));
       else drag(yaw,pitch,range,dx,dy);
     }else if(kind==='map'&&grip.point){
@@ -505,7 +511,7 @@ export async function start(item,dir,showHelp){
   function moved(e,t){
     return Math.hypot(e.clientX-t.x,e.clientY-t.y)>t.slop;
   }
-  window.addEventListener('pointerdown',e=>{if(tap&&tap.id!==e.pointerId)tap=null},{passive:true});
+  window.addEventListener('pointerdown',e=>{if(controlling&&!stage.contains(e.target))setControl(false);if(tap&&tap.id!==e.pointerId)tap=null},{passive:true});
   window.addEventListener('pointermove',e=>{if(tap&&tap.id===e.pointerId&&moved(e,tap))tap=null},{passive:true});
   window.addEventListener('pointercancel',e=>{if(tap&&tap.id===e.pointerId)tap=null},{passive:true});
   window.addEventListener('pointerup',e=>{
@@ -550,7 +556,6 @@ export async function start(item,dir,showHelp){
           slowTime=0;metricTime=0;
         }
       }
-      if(aerialIntro?.active){aerialIntro.time+=Math.min(dt,.08);changed=true}
       if(!paused){
         if(transition){
           transition.time+=dt;
@@ -589,7 +594,7 @@ export async function start(item,dir,showHelp){
     }
     const interval=bar&&software?50:(film||bar)&&mobile?31:0;
     if(changed&&(now-lastDraw>=interval||(paused&&!controlling))){draw();lastDraw=now}
-    if(changed||!paused||down.size||wheelGrip||glideGrip||aerialIntro?.active||((film||bar)&&controlling&&!reduced.matches))requestDraw();
+    if(changed||!paused||down.size||wheelGrip||glideGrip||((film||bar)&&controlling&&!reduced.matches))requestDraw();
     else last=0;
   }
   booted=true;requestDraw();
