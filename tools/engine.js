@@ -4,7 +4,7 @@ export { WebGLRenderer, PerspectiveCamera, Scene, Vector3, Vector2, Color,
   LinearFilter, WebGLRenderTarget, LinearMipmapLinearFilter, Plane,
   Matrix4, Vector4, OrthographicCamera, MeshDepthMaterial, DepthTexture,
   Quaternion, Euler, Mesh, BufferGeometry, Float32BufferAttribute, MeshStandardMaterial, MeshBasicMaterial,
-  BoxGeometry, PlaneGeometry, InstancedMesh, Object3D, DynamicDrawUsage, PointLight,
+  BoxGeometry, PlaneGeometry, SphereGeometry, BackSide, InstancedMesh, Object3D, DynamicDrawUsage, PointLight,
   UnsignedIntType, UnsignedByteType, HalfFloatType, NearestFilter, TextureLoader, EquirectangularReflectionMapping, SRGBColorSpace, Raycaster } from 'three';
 export { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 export { MeshoptDecoder } from 'meshoptimizer';

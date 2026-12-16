@@ -166,3 +166,18 @@ body:has(.immersive){overflow:hidden}
 #stage.ready[data-tour="film"][data-cinema-view="flight"] :is(.plate,#scraps){opacity:0;visibility:hidden;pointer-events:none}
 #stage.ready[data-tour="film"][data-cinema-view="flight"] .shade{background:linear-gradient(180deg,#090d1756,transparent 17%,transparent 72%,#080b18a0)}
 @media(prefers-reduced-motion:reduce){#stage.ready[data-tour="film"] :is(.plate,#scraps){transition:none}}
+
+/* Optional additional frames, films and alternate 3D viewpoints. */
+#prints.extended{min-width:0}
+#prints.extended figcaption{display:block}
+#prints.extended #tabs{flex-wrap:wrap;gap:0 12px;padding-top:4px}
+#prints.extended #tabs button{white-space:nowrap;padding:0 3px}
+#films{max-width:1560px;margin:auto;padding:clamp(46px,7vw,112px) var(--pad);border-top:1px solid #47311525}
+#players{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:26px;margin-top:22px}
+#players video{display:block;width:100%;height:auto;max-height:74svh;background:#15191e}
+#players figcaption{align-items:start}
+#players figcaption p{font-size:12px;margin:.2rem 0 0;color:#756a57}
+#players figcaption a{white-space:nowrap}
+#stage.bar-stage h1{font-size:clamp(43px,min(9.5vw,11vh),128px);max-width:12ch}
+#stage[data-bar-view="inside"] :is(.plate,#scraps){opacity:0;visibility:hidden;pointer-events:none}
+#controls #inside[aria-pressed=true]{color:var(--gold);border-color:#e9c88eaa}

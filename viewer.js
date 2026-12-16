@@ -9,6 +9,8 @@ export async function start(item,dir,showHelp){
   // Keep CPU-only WebGL implementations usable without penalising real GPUs.
   const gl=renderer.getContext(),info=gl.getExtension('WEBGL_debug_renderer_info');
   const software=info&&/SwiftShader|llvmpipe|softpipe/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL));
+  const bar=item.lighting==='floating-bar';
+  if(bar)stage.classList.add('bar-stage');
   const mobile=matchMedia('(pointer:coarse)').matches||Math.min(screen.width,screen.height)<580;
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(82,1,item.camera.near??.06,item.camera.far??240);
   let cinema,data,osakaLive,film,filmPose,filmTarget,blurCamera,blurPose,blurPass,street=null;
@@ -32,17 +34,21 @@ export async function start(item,dir,showHelp){
     }
     stage.dataset.tour='film';
   }
-  const spec=item.camera,keys=spec.keys,policy=cameraPolicy(spec),kind=policy.mode;
-  const orbitGrab=kind==='orbit'&&spec.controls?.orbitDrag==='grab';
-  stage.dataset.camera=kind;
+  let spec,policy,kind,orbitGrab,path,angles,interior=false;
+  function rig(next){
+    spec=next;policy=cameraPolicy(spec);kind=policy.mode;
+    orbitGrab=kind==='orbit'&&spec.controls?.orbitDrag==='grab';
+    stage.dataset.camera=kind;
+    $('step-controls').hidden=kind!=='walk';
+    path=new T.CatmullRomCurve3(spec.keys.map(([x,y,z])=>new T.Vector3(x,y,z)),true,'catmullrom',.42);
+    angles=kind==='orbit'?null:new T.CatmullRomCurve3(spec.keys.map(a=>new T.Vector3(a[3],a[4],0)),true,'catmullrom',.42);
+  }
+  rig(item.camera);
   const previewLabel='三维预览。点击画面或按 Enter、空格进入操控。未进入时可正常滚动页面。';
   canvas.setAttribute('aria-label',previewLabel);
   const streetHelp=['街道视角','按住拖动环顾，滚轮调整视野；不会离开当前机位。','单指环顾，双指捏合缩放；点播放回到飞行路线。'];
   const help=()=>street?streetHelp:policy.help;
   $('tips').onclick=()=>showHelp(help());
-  $('step-controls').hidden=kind!=='walk';
-  const path=new T.CatmullRomCurve3(keys.map(([x,y,z])=>new T.Vector3(x,y,z)),true,'catmullrom',.42);
-  const angles=kind==='orbit'?null:new T.CatmullRomCurve3(keys.map(a=>new T.Vector3(a[3],a[4],0)),true,'catmullrom',.42);
   const rad=Math.PI/180;
   let phase=0,yaw=0,pitch=0,changed=true,visible=true,running=true,paused=false,transition=null;
   const reduced=matchMedia('(prefers-reduced-motion:reduce)');
@@ -53,7 +59,7 @@ export async function start(item,dir,showHelp){
   function resize(){
     const w=Math.max(1,stage.clientWidth),h=Math.max(1,stage.clientHeight);
     const budget=film?(software?390000:mobile?830000:1790000)*(lowQuality ? .56 : 1):
-      software?560000:1900000;
+      bar?(software?420000:mobile?920000:1750000):software?560000:1900000;
     renderer.setPixelRatio(Math.min(devicePixelRatio,film&&mobile?1.28:1.65,Math.sqrt(budget/(w*h))));
     renderer.setSize(w,h,false);
     camera.aspect=w/h;
@@ -229,7 +235,8 @@ export async function start(item,dir,showHelp){
   if(detail)model.add(detail.scene);
   $('status').textContent='准备场景…';
   const dynamic=film?await osakaLive.setupOsakaLive(scene,model,item,data,dir,{mobile,software}):null;
-  if(!film)await applyLighting(scene,model,item,software,dir,renderer);
+  const water=bar?await import('./floating-bar.js').then(m=>m.setupFloatingBar(scene,model,renderer,item,{mobile,software})):null;
+  if(!film&&!bar)await applyLighting(scene,model,item,software,dir,renderer);
   scene.add(model);
   if(dynamic)stage.dataset.traffic=String(dynamic.carCount);
   function draw(){
@@ -239,6 +246,7 @@ export async function start(item,dir,showHelp){
       if(stage.dataset.cinemaView!==view)stage.dataset.cinemaView=view;
     }
     if(dynamic)dynamic.update(environmentTime,camera,1-filmPose.perspective);
+    if(water)water.update(environmentTime,camera);
     const t=film&&phase*film.duration;
     if(blurPass&&!paused&&!transition&&!reduced.matches&&!lowQuality){
       const shutter=clamp(data.fpv.shutter??.4,.2,.9)/data.fpv.fps;
@@ -262,6 +270,18 @@ export async function start(item,dir,showHelp){
   stage.classList.add('ready');
   $('controls').hidden=false;$('status').hidden=true;
   $('toggle').onclick=()=>paused?resume():pause();
+  if(item.inside){
+    const button=$('inside');button.hidden=false;
+    button.onclick=()=>{
+      setControl(false);interior=!interior;
+      stage.dataset.barView=interior?'inside':'outside';
+      button.setAttribute('aria-pressed',String(interior));
+      button.setAttribute('aria-label',button.title=interior?'返回外景':'室内视角');
+      rig(interior?item.inside:item.camera);
+      transition=null;phase=0;follow(0);resize();
+      paused=reduced.matches;showMode();changed=true;
+    };
+  }
   release.onclick=()=>setControl(false,true);
   $('step-fwd').onclick=()=>{if(controlling){pause(true);move(0,.7*policy.speed,0)}};
   $('step-back').onclick=()=>{if(controlling){pause(true);move(0,-.7*policy.speed,0)}};
@@ -531,6 +551,7 @@ export async function start(item,dir,showHelp){
       }
       bound();
     }
+    if(bar&&!reduced.matches&&(!paused||controlling)){environmentTime+=Math.min(.12,raw);changed=true}
     if(touchDirty){updateTouch();touchDirty=false}
     if(down.size){
       const motionDt=film?Math.min(.10,dt):dt;
@@ -540,7 +561,7 @@ export async function start(item,dir,showHelp){
       if(kind==='look'){yaw+=side*dt;pitch+=ahead*dt;bound()}
       else move(s*side,s*ahead,s*(key('KeyE')-key('KeyQ')));
     }
-    if(changed&&(!film||!mobile||now-lastDraw>=31||(paused&&!controlling))){draw();lastDraw=now}
+    if(changed&&(!(film||bar)||!mobile||now-lastDraw>=31||(paused&&!controlling))){draw();lastDraw=now}
   }
   requestAnimationFrame(tick);
 }

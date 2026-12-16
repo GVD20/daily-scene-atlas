@@ -64,15 +64,31 @@ async function mount(){
     }
     const row=tag('div',null,'credit');row.append(photo(),credit());$('credits').append(row);
   }
+  if(item.stills.length>4)$('prints').classList.add('extended');
   for(const [i,still] of item.stills.entries()){
     const tab=tag('button',still.label);
+    tab.title=still.alt;
     tab.onclick=()=>{
       $('print').src=dir+still.file;$('print').alt=still.alt;
-      $('printView').onclick=()=>show(image(still.file,still.alt),tag('p',still.alt));
+      $('printView').onclick=()=>show(image(still.file,still.alt),tag('p',still.alt),link('打开原图 ↗',dir+still.file));
       for(const btn of $('tabs').children)btn.setAttribute('aria-pressed',String(btn===tab));
     };
     $('tabs').append(tab);
     if(!i)tab.click();
+  }
+  if(item.videos?.length){
+    $('films').hidden=false;
+    for(const v of item.videos){
+      const figure=tag('figure'),video=tag('video'),caption=tag('figcaption');
+      video.controls=true;video.preload='none';video.playsInline=true;
+      video.poster=dir+v.poster;video.width=v.width;video.height=v.height;
+      video.setAttribute('aria-label',v.label);video.src=dir+v.file;
+      video.append(link('打开影片 ↗',dir+v.file));
+      const copy=tag('div');
+      copy.append(tag('b',v.label),tag('p',v.description));
+      caption.append(copy,link('打开影片 ↗',dir+v.file));
+      figure.append(video,caption);$('players').append(figure);
+    }
   }
   const stage=$('stage');
   function fullscreenState(){

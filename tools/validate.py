@@ -137,6 +137,10 @@ def validate(slug):
         check(tris+detail_tris<=880000,'Total feature geometry exceeds budget')
         stats+=' + '+detail_stats
     if feature:cinema(folder,item)
+    if item.get('inside'):
+        check(item['lighting']=='floating-bar' and item['camera']['controls']['mode']=='orbit' and
+              item['inside']['controls']['mode']=='look','A second viewpoint needs a calibrated fixed-position look camera')
+        camera(item['inside'])
     file(folder,item['poster'])
     for k in ('panorama','lightmap','reflection','localReflection'):
         if item.get(k):file(folder,item[k])
@@ -145,6 +149,13 @@ def validate(slug):
         file(folder,s['file']);check(solid(s['alt']) and solid(s['label']),'Missing still label')
     if item.get('galleryAO'):
         check(any(s['file']==item['galleryAO'] and 'AO' in s['label'] for s in item['stills']),'Gallery AO must be a matching original AO still')
+    if item['lighting']=='floating-bar':
+        check(item.get('edition')=='special' and item.get('inside') and len(item['stills'])>=10 and
+              any('组图' in s['label'] for s in item['stills']),'Bar requires true inside viewpoint, eight stills, white AO and montage')
+        sea=item['sea']
+        for key in ('skyTop','skyHorizon','horizonGlow','water'):
+            check(re.fullmatch(r'#[0-9a-fA-F]{6}',sea[key]),'Invalid sea palette')
+        check(sequence(sea['sun'],3) and .6<math.hypot(*sea['sun'])<1.4 and 0<=sea['sun'][1]<.5,'Invalid sun vector')
     for r in item['references']:
         data=file(folder,r['file']).read_bytes()
         check(not any(b in data for b in [b'Exif\x00\x00',b'http://ns.adobe.com/xap',b'eXIf']),'Strip EXIF/XMP before publishing')
@@ -158,9 +169,21 @@ def validate(slug):
         if item.get(k):expected.add(item[k])
     for k in ('cinema','detailModel'):
         if item.get(k):expected.add(item[k])
+    videos=item.get('videos',[])
+    check(len(videos)<=4,'Too many native films')
+    movie_bytes=0
+    for v in videos:
+        check(solid(v['label']) and solid(v['description']),'Missing film caption')
+        check(all(isinstance(v[k],int) and 120<=v[k]<=3840 for k in ('width','height')),'Invalid video dimensions')
+        mp4=file(folder,v['file'],'mp4');poster=file(folder,v['poster'],'webp|png|jpe?g')
+        size=mp4.stat().st_size
+        with mp4.open('rb') as f:check(f.read(8)[4:]==b'ftyp','Expected MP4 file')
+        check(size<64_000_000,'Film exceeds 64 MB')
+        movie_bytes+=size;expected.update([mp4.name,poster.name])
+    check(movie_bytes<112_000_000,'Total optional film byte budget')
     check({f.name for f in folder.iterdir()}==expected,'Remove unlisted assets in '+slug)
-    max_size=26_000_000 if feature else 16_000_000
-    check(sum(i.stat().st_size for i in folder.iterdir())<max_size,'Scene exceeds scene byte budget')
+    max_size=26_000_000 if (feature or item['lighting']=='floating-bar') else 16_000_000
+    check(sum(i.stat().st_size for i in folder.iterdir())-movie_bytes<max_size,'Scene exceeds byte budget excl. on-demand films')
     print(slug,stats)
     return item['number']
 def run():
@@ -171,10 +194,13 @@ def run():
     if args.add and args.add not in ids:ids.insert(0,args.add)
     check(ids and len(set(ids))==len(ids),'Empty or duplicate index')
     check([s[:10] for s in ids]==sorted((s[:10] for s in ids),reverse=True),'Keep the latest scene first')
-    seed={'2026-12-15-pantheon','2026-12-15-cloud-sea-observatory'}
+    allowed_pairs=[
+        {'2026-12-15-pantheon','2026-12-15-cloud-sea-observatory'},
+        {'2026-12-16-osaka-shinsekai','2026-12-16-floating-bar'}  # explicitly requested special
+    ]
     for d in {s[:10] for s in ids}:
         same={s for s in ids if s[:10]==d}
-        check(len(same)<=1 or same==seed,'Only the two original 15 Dec launch issues can share a date')
+        check(len(same)<=1 or same in allowed_pairs,'Only the original launch and requested bar special can share a date')
     check(set(ids)=={d.name for d in SCENES.iterdir() if d.is_dir()},'Index/folder mismatch')
     numbers=[validate(s) for s in ids]
     check(len(set(numbers))==len(ids) and numbers==sorted(numbers,reverse=True),'Duplicate/out-of-order issue numbers')

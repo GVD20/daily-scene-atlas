@@ -27,6 +27,7 @@
     <symbol id="back-step" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
     <symbol id="down" viewBox="0 0 24 24"><path d="M12 2v19M5 14l7 7 7-7"/></symbol>
     <symbol id="close" viewBox="0 0 24 24"><path d="M4 4l16 16M20 4 4 20"/></symbol>
+    <symbol id="door" viewBox="0 0 24 24"><path d="M3 21h18M6 21V4h12v17M6 4l9-2v19m-4-9v.1"/></symbol>
     <symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 10v7m0-11v2" stroke-width="2"/></symbol>
   </svg>
   <main>
@@ -75,6 +76,7 @@
             <button id="step-fwd" title="往前一步" aria-label="往前一步"><svg><use href="#up"/></svg></button>
             <button id="step-back" title="往后一步" aria-label="往后一步"><svg><use href="#back-step"/></svg></button>
           </div>
+          <button id="inside" type="button" aria-label="室内视角" aria-pressed="false" title="室内视角" hidden><svg aria-hidden="true"><use href="#door"/></svg></button>
           <button id="tips" aria-label="操作说明" title="操作说明"><svg><use href="#help"/></svg></button>
         </div>
         <span id="status" role="status">正在载入场景…</span>
@@ -94,8 +96,11 @@
       </div>
       <figure id="prints">
         <button id="printView" aria-label="放大静帧"><img id="print" alt="" loading="lazy"></button>
-        <figcaption>Blender / Cycles <div id="tabs"></div></figcaption>
+        <figcaption>Blender / Cycles <div id="tabs" role="group" aria-label="切换渲染图"></div></figcaption>
       </figure>
+    </section>
+    <section id="films" aria-labelledby="film-title" hidden>
+      <h2 class="section-title" id="film-title">短片</h2><div id="players"></div>
     </section>
     <section id="sources" hidden>
       <h2 class="section-title">参考照片</h2>
