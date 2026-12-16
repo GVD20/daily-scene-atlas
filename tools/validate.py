@@ -8,6 +8,7 @@ ROOT=Path(__file__).resolve().parents[1]
 SCENES=ROOT/'scenes'
 LICENSES={'CC BY-SA 4.0':'https://creativecommons.org/licenses/by-sa/4.0/',
           'CC BY 4.0':'https://creativecommons.org/licenses/by/4.0/',
+          'CC BY 2.0':'https://creativecommons.org/licenses/by/2.0/',
           'CC0 1.0':'https://creativecommons.org/publicdomain/zero/1.0/',
           'Public domain':None,'Original':None,'AI generated':None}
 def check(value,msg):
@@ -39,9 +40,10 @@ def ordered(v,lo,hi,allow_equal=False):
     return sequence(v,2) and lo<=v[0]<=v[1]<=hi and (allow_equal or v[0]<v[1])
 def camera(cam):
     check(5<=cam['duration']<=300 and all(20<=cam[k]<=120 for k in ('fov','mobileFov')),'Invalid duration/FOV')
+    check(.015<=cam.get('near',.06)<cam.get('far',240)<=8500,'Invalid clipping planes')
     cfg=cam['controls'];mode=cfg['mode']
     check(mode in {'walk','orbit','map','look'},'Choose walk, orbit, map or look')
-    check(.05<=cfg.get('speed',1)<=10,'Invalid control speed')
+    check(.05<=cfg.get('speed',1)<=10 and .001<=cfg.get('angularSpeed',.1)<=2,'Invalid control speed')
     keys=cam['keys']
     check(len(keys)>=4 and all(sequence(k,3 if mode=='orbit' else 5) for k in keys),'Invalid camera key shape')
     yaw=cfg.get('yaw');pitch=cfg.get('pitch',[-87.9,87.9])
@@ -92,7 +94,8 @@ def validate(slug):
     if item.get('reading'):check(http(item['reading']['url']),'Invalid source link')
     stats=glb(file(folder,item['model']))
     file(folder,item['poster'])
-    if item.get('panorama'):file(folder,item['panorama'])
+    for k in ('panorama','lightmap'):
+        if item.get(k):file(folder,item[k])
     check(len(item['stills'])>=2 and any('AO' in s['label'] for s in item['stills']),'Need colour and AO stills')
     for s in item['stills']:
         file(folder,s['file']);check(solid(s['alt']) and solid(s['label']),'Missing still label')
@@ -107,7 +110,8 @@ def validate(slug):
         if LICENSES[lic]:check(r['licenseURL']==LICENSES[lic],'Wrong license URL')
     camera(item['camera'])
     expected={item['model'],item['poster'],'scene.json'}|{s['file'] for s in item['stills']+item['references']}
-    if item.get('panorama'):expected.add(item['panorama'])
+    for k in ('panorama','lightmap'):
+        if item.get(k):expected.add(item[k])
     check({f.name for f in folder.iterdir()}==expected,'Remove unlisted assets in '+slug)
     check(sum(i.stat().st_size for i in folder.iterdir())<16_000_000,'Scene exceeds 16 MB')
     print(slug,stats)

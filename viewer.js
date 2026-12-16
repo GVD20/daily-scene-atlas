@@ -9,7 +9,7 @@ export async function start(item,dir,showHelp){
   // Keep CPU-only WebGL implementations usable without penalising real GPUs.
   const gl=renderer.getContext(),info=gl.getExtension('WEBGL_debug_renderer_info');
   const software=info&&/SwiftShader|llvmpipe|softpipe/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL));
-  const scene=new T.Scene(),camera=new T.PerspectiveCamera(82,1,.06,240);
+  const scene=new T.Scene(),camera=new T.PerspectiveCamera(82,1,item.camera.near??.06,item.camera.far??240);
   const spec=item.camera,keys=spec.keys,policy=cameraPolicy(spec),kind=policy.mode;
   stage.dataset.camera=kind;
   const previewLabel='三维预览。点击画面或按 Enter、空格进入操控。未进入时可正常滚动页面。';
@@ -100,7 +100,8 @@ export async function start(item,dir,showHelp){
   function move(side,fwd,rise){
     if(kind==='look')return;
     if(kind==='orbit'){
-      pose(policy.orbit(yaw+side*.1,pitch+rise*.1,policy.orbitDistance(camera.position.toArray())-fwd));
+      const angular=spec.controls?.angularSpeed??.1;
+      pose(policy.orbit(yaw+side*angular,pitch+rise*angular,policy.orbitDistance(camera.position.toArray())-fwd));
       return;
     }
     camera.position.x+=side*Math.cos(yaw)+fwd*Math.sin(yaw);

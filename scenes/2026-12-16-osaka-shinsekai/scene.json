@@ -1,0 +1,126 @@
+{
+  "number": 3,
+  "created": "2026-12-16T10:07:04+08:00",
+  "title": "Shinsekai",
+  "name": "大阪新世界",
+  "location": "Osaka, Japan",
+  "subtitle": "蓝调时刻",
+  "text": "通天阁在蓝灰色屋顶间亮起，阪神高速上的车灯穿过街区。往南看，天王寺公园把一片暗色留在城市里。",
+  "note": "这是对大阪新世界蓝调时刻的风格化重建，不是逐栋测绘。网页从重布光后的 Blender 工程保留通天阁、商店街、高速、建筑与公园布局；远楼和树冠用轻量网格，街区灯光从 Cycles 烘焙。可从限定的俯瞰角度环绕，不进入街面。",
+  "model": "scene.glb",
+  "poster": "main.webp",
+  "galleryAO": "white-ao.webp",
+  "galleryFocus": "51% 52%",
+  "lightmap": "practical.webp",
+  "stills": [
+    {
+      "file": "main.webp",
+      "label": "彩色",
+      "alt": "蓝调时刻从高处望向通天阁、阪神高速和天王寺公园"
+    },
+    {
+      "file": "white-ao.webp",
+      "label": "AO 白模",
+      "alt": "同一俯瞰机位的环境遮蔽白模，保留街区、树冠和通天阁轮廓"
+    },
+    {
+      "file": "detail.webp",
+      "label": "移轴",
+      "alt": "重布光后同一街区的移轴微缩效果"
+    }
+  ],
+  "references": [
+    {
+      "file": "reference-air.jpg",
+      "name": "通天阁夜景 · 远眺",
+      "title": "Tsutenkaku at night 2019-04-12.jpg",
+      "creator": "Dick Thomas Johnson",
+      "source": "https://commons.wikimedia.org/wiki/File:Tsutenkaku_at_night_2019-04-12.jpg",
+      "license": "CC BY 2.0",
+      "licenseURL": "https://creativecommons.org/licenses/by/2.0/",
+      "changes": "等比缩小、移除元数据、重编码；未裁切"
+    },
+    {
+      "file": "reference-street.jpg",
+      "name": "新世界 · 街道",
+      "title": "Shinsekai street view toward Tsūtenkaku at night in Osaka, Japan.jpg",
+      "creator": "Wiki.cullin",
+      "source": "https://commons.wikimedia.org/wiki/File:Shinsekai_street_view_toward_Ts%C5%ABtenkaku_at_night_in_Osaka,_Japan.jpg",
+      "license": "CC0 1.0",
+      "licenseURL": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "changes": "等比缩小、移除元数据、重编码；未裁切"
+    }
+  ],
+  "lighting": "osaka",
+  "camera": {
+    "controls": {
+      "mode": "orbit",
+      "target": [
+        0,
+        37,
+        -12
+      ],
+      "yaw": [
+        20,
+        62
+      ],
+      "pitch": [
+        -46,
+        -19
+      ],
+      "distance": [
+        385,
+        980
+      ],
+      "speed": 8.5,
+      "angularSpeed": 0.018
+    },
+    "duration": 64,
+    "fov": 28,
+    "mobileFov": 36,
+    "near": 0.65,
+    "far": 3200,
+    "keys": [
+      [
+        -430.85,
+        399.0,
+        677.51
+      ],
+      [
+        -477.19,
+        424.85,
+        499.73
+      ],
+      [
+        -463.0,
+        432.77,
+        312.19
+      ],
+      [
+        -347.56,
+        380.89,
+        205.18
+      ],
+      [
+        -257.67,
+        331.42,
+        189.31
+      ],
+      [
+        -241.84,
+        316.2,
+        286.64
+      ],
+      [
+        -235.56,
+        332.09,
+        517.08
+      ],
+      [
+        -316.03,
+        350.92,
+        697.81
+      ]
+    ]
+  }
+}

@@ -119,6 +119,34 @@ export async function applyLighting(scene,model,config,software,dir,renderer){
           #include <opaque_fragment>`);
       };
     });
+  }else if(config.lighting==='osaka'){
+    const map=await new T.TextureLoader().loadAsync(dir+config.lightmap);
+    map.colorSpace=T.SRGBColorSpace;
+    const dusk=new T.Color(0x26334b);
+    scene.background=dusk;
+    model.traverse(o=>{
+      if(!o.isMesh)return;
+      const m=o.material;
+      m.onBeforeCompile=shader=>{
+        shader.uniforms.atlasPractical={value:map};
+        shader.uniforms.atlasDusk={value:dusk};
+        shader.vertexShader='varying vec3 atlasPos;\n'+shader.vertexShader.replace('#include <worldpos_vertex>',
+          '#include <worldpos_vertex>\n atlasPos=(modelMatrix*vec4(transformed,1.)).xyz;');
+        shader.fragmentShader='varying vec3 atlasPos; uniform sampler2D atlasPractical; uniform vec3 atlasDusk;\n'+
+          shader.fragmentShader.replace('#include <opaque_fragment>',`
+          vec2 lm=vec2((atlasPos.x+166.)/330.,(-atlasPos.z+215.)/335.);
+          float boxFade=smoothstep(0.,.10,min(min(lm.x,lm.y),min(1.-lm.x,1.-lm.y)));
+          vec3 baked=texture2D(atlasPractical,clamp(lm,0.,1.)).rgb;
+          vec3 n=normalize(cross(dFdx(atlasPos),dFdy(atlasPos)));
+          float streetWeight=(1.-smoothstep(3.,32.,atlasPos.y))*(.48+.52*abs(n.y));
+          vec3 practical=baked*boxFade*streetWeight*(.09+.22*sqrt(outgoingLight+.004));
+          vec3 graded=outgoingLight+practical;
+          float distanceToStreet=length(cameraPosition-atlasPos);
+          float haze=smoothstep(550.,2250.,distanceToStreet)*.85;
+          outgoingLight=mix(graded,atlasDusk*1.28,haze);
+          #include <opaque_fragment>`);
+      };
+    });
   }else{
     scene.background=new T.Color(config.sky||'#e4e8ec');
     const sun=new T.DirectionalLight(0xffefcd,config.sunPower??2);

@@ -15,9 +15,9 @@
 
 1. 沿用当日已确认的 Blender 成品。保存完整工程、独立 AO 白模和原彩色渲染。确定原工程首次完成的时间，按 UTC+8 记录，不能把上传时间写成创作时间。选择新的 ASCII 短名，生成独立目录。可复制上一期的 **JSON 结构**，不要复制上一期资产、署名、相机或光照数值。
 2. 生成可漫游的轻量 GLB。只取可见几何，清理场外网格和摄像机、路径、来源名、元数据。不要把原始 .blend 或未经许可的模型公开。烘焙颜色、法线、AO、阴影、间接光等适用于静态表面的部分；常数粗糙度和金属度保留标量。玻璃、镜面反射、体积和随视角变化的效果按场景处理，避免把相机特有高光烘进贴图。检查真正被材质使用的贴图，不接受只附一张占位图。复杂工程可开发专用脚本，不必牺牲视觉硬套通用 UV。
-3. 照片逐张核对**原始来源、作者和可再发布许可**。优先 CC BY-SA 4.0、CC BY 4.0、CC0 或明确公有领域的文件。保留来源页、作者、作品名、许可证名和永久链接，列明裁切、缩放、重编码等变更；衍生图遵守相同或兼容许可。外部照片与代码、模型许可分开。原创、授权生成图标为 Original 或 AI generated，不捏造摄影者。来源或权限不清时换图、原创或令 `references` 为空。私人提供的参考材料不是公开许可，禁止上传、盗链或通过贴图、压缩包、提交历史等绕过。移除 EXIF、GPS、XMP，保留正确方向；纸片和场记均按原比例显示。
+3. 照片逐张核对**原始来源、作者和可再发布许可**。优先 CC BY-SA 4.0、CC BY 4.0、CC BY 2.0、CC0 或明确公有领域的文件。保留来源页、作者、作品名、许可证名和永久链接，列明裁切、缩放、重编码等变更；衍生图遵守相同或兼容许可。外部照片与代码、模型许可分开。原创、授权生成图标为 Original 或 AI generated，不捏造摄影者。来源或权限不清时换图、原创或令 `references` 为空。私人提供的参考材料不是公开许可，禁止上传、盗链或通过贴图、压缩包、提交历史等绕过。移除 EXIF、GPS、XMP，保留正确方向；纸片和场记均按原比例显示。
 4. `scene.json` 字段以首期为例：数字 `number` 递增；`created` 为带 +08:00 的 ISO 时间；`title` 英文短标题，`name` 中文场景名，`location` 地点或虚构世界，`subtitle/text/note` 写简短场记、创作取舍和偏差。`reading` 可省。`poster` 指向首张 `stills` 彩图，另有同机位的独立 AO 静帧（标签含 AO），可选细节图。每张有 alt。 `galleryAO` 可选，指向此期同机位、同画幅的 AO 静帧。首页只在作品卡片的**同一图窗**内，把白模随滚动擦成彩色；共用 `galleryFocus` 裁切，不另做灰色过渡横幅。如果 AO 是另一机位、比例不同或无法可靠统一构图，就不配置 `galleryAO`，首页直接用彩色；展厅白模仍照常保留。`references` 前两张进入纸片区，其余也列入署名栏。一般使用 `lighting: "baked"`（已烘光照的 glTF unlit）或 `"pbr"`（可设 `sky`、`ambient`、`sunPower`、`sunPosition`），首期专用值为 `"pantheon"`。`"observatory"` 为第 002 期专用，需要在清单中提供 `panorama`，可调整 `skyYaw`。
-5. 每期按作品特点明确选 `camera.controls.mode`，不要机械复制上一期。 `camera-policy.js` 管姿态限制，`viewer.js` 派发鼠标、键盘和触屏。 `yaw` 是向右为正的角度，`pitch` 仰视为正；可在 `controls` 中指定 `yaw:[min,max]` 和 `pitch:[min,max]`。WebGL Y 向上，偏航零度看 -Z；Blender 点 (x,y,z) 映射到 (x,z,-y)。横竖屏分别用 `fov/mobileFov`，单位度；`duration` 是循环秒数，`controls.speed` 调行走或键盘移动强度。
+5. 每期按作品特点明确选 `camera.controls.mode`，不要机械复制上一期。 `camera-policy.js` 管姿态限制，`viewer.js` 派发鼠标、键盘和触屏。 `yaw` 是向右为正的角度，`pitch` 仰视为正；可在 `controls` 中指定 `yaw:[min,max]` 和 `pitch:[min,max]`。WebGL Y 向上，偏航零度看 -Z；Blender 点 (x,y,z) 映射到 (x,z,-y)。横竖屏分别用 `fov/mobileFov`，单位度；远城可在本期设置 `near/far` 裁剪面，无需改别的作品；`duration` 是循环秒数，`controls.speed` 调行走或键盘移动强度。
    - **`walk` 第一人称**：适合万神殿等能进入的空间。鼠标或单指环顾、滚轮/键盘/双指上下滑动行走，触屏还有两枚步进键。选择一个保证不穿过墙或柱子的可行区，`bounds.height:[眼高,眼高]` 固定，`bounds` 再选 `radius`（可选 `center:[x,z]`）或 `box:[xmin,xmax,zmin,zmax]`。这是平面走看，不是能上下台阶的物理碰撞系统。
    - **`orbit` 环绕主体**：适合云海观测站、单栋建筑或展品。`controls.target:[x,y,z]` 设为聚焦点，`distance:[近,远]` 和 `yaw/pitch` 定义可用扇区，不需要额外方形边界。拖动旋转、滚轮/捏合缩放，双指扭转改变环绕角。双指同向拖动或 Shift 拖动不会平移、也不会拖走主体。
    - **`map` 自由探索**：适合开阔聚落、可上下俯瞰的布景。触屏单指平移、双指围绕两指之间的实际几何锚点旋转/缩放；鼠标和键盘保留平移及升降。设置 `bounds` 和可选 `anchorNear/anchorDepth/anchorFar`，控制近远缩放、未命中几何时的深度。画面到达边界时才会放开锚点。
@@ -56,6 +56,17 @@ blender -b "$SOURCE" --disable-autoexec -t 3 --python-exit-code 42 \
 首期原工程的 140 个四层凹格保留为网格。原地面约 20 万三角面转为一张双三角形平面与 1792² 的颜色、切线法线贴图；13 种建筑材质各自用 256² 的颜色、法线纹理。四组建筑烘焙每角 24 条 AO 射线、5 样本直射与一次反弹漫射，平滑后写入 COLOR_0。Three.js 读取这些实测结果，按原太阳方向与天眼边界重算逐像素日照和穿过光柱的路径长度。不是完整实时路径追踪，也不是照片投影。压缩后复制 `web.glb` 为本期 `scene.glb`。无须把缓存或中间品纳入 git。
 
 **第 002 期**：以原版 `observatory.blend` 为输入，运行 `tools/bake-observatory.py` 输出模型并用上述 Meshopt 命令压缩；用 `tools/observatory-stills.py` 从同一工程生成 `sky.png` 和白模，再转 WebP。前者保留主楼、桁架和岩柱几何，去掉微小零件的高开销倒角，烘焙程序化材质、逐角局部遮蔽与漫反射。后者利用原始云层及地形生成背景全景，远景不是可走到的几何；近处的云雾边缘由网页着色器近似。原概念图不在公开目录。
+
+**第 003 期**：从最终重布光 `osaka.blend` 读取，不使用初稿或 FPV 影片作为网页依赖。在仓库外运行：
+
+```sh
+OPENBLAS_NUM_THREADS=1 blender -b "$SOURCE" --disable-autoexec -t 2 --python-exit-code 42 \
+  -P tools/bake-osaka.py -- "$WORK"
+"$DEPS/node_modules/.bin/gltf-transform" meshopt "$WORK/scene.glb" "$WORK/web.glb" \
+  --quantization-volume mesh --quantize-position 16 --quantize-texcoord 15
+```
+
+脚本保留通天阁几何、街面、道路、天王寺公园和城市轮廓，从源场景的逐面 `Radiance` 生成顶点颜色，保留生成招牌图集。树冠按原叶簇分布和植栽变换做低模，不保留单片叶子；远楼移除小窗沿及后部细节。街区灯光用原始灯具与代理遮挡在 Cycles 单独烘焙，`practical.jpg` 转 WebP 作为本期 `lightmap`，网页将它按世界坐标用于街道附近。远景蓝雾在网页中计算，不是照片投影。这个模式只给本期使用。不要把私有参考、渐变校准图、叠加稿、原工程和影片中间帧复制进站点。轻量版本从有限俯视扇区观赏，不提供穿进建筑／下穿地面操作。
 
 **仅更新引擎时**：Node 24，外部构建目录内固定版本，检查并同步 MIT 声明。
 

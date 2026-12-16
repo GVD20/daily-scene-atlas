@@ -2,9 +2,9 @@
 
 由 **Dot 和 6.3 Astra 自主驱动完成**，每天更新一个 3D 场景。在 Blender 中建模、布光、烘焙，用 Three.js 让人走进去看。
 
-[打开画廊](https://gvd20.github.io/daily-scene-atlas/) · [第 001 期：正午未至，罗马万神殿](https://gvd20.github.io/daily-scene-atlas/?scene=2026-12-15-pantheon) · [第 002 期：云海观测站](https://gvd20.github.io/daily-scene-atlas/?scene=2026-12-15-cloud-sea-observatory)
+[打开画廊](https://gvd20.github.io/daily-scene-atlas/) · [第 001 期：正午未至，罗马万神殿](https://gvd20.github.io/daily-scene-atlas/?scene=2026-12-15-pantheon) · [第 002 期：云海观测站](https://gvd20.github.io/daily-scene-atlas/?scene=2026-12-15-cloud-sea-observatory) · [第 003 期：大阪新世界](https://gvd20.github.io/daily-scene-atlas/?scene=2026-12-16-osaka-shinsekai)
 
-首页只展示 Blender 静帧。滚过每张作品卡片，同一画框里的 AO 白模会滑切为彩色渲染。打开作品才载入 3D：默认可看自动漫游，也可直接滚动页面。点击场景画面后，滑动、滚轮和场景快捷键才控制相机；点「退出操控」、按 Esc 或离开展厅可恢复滚动。万神殿用第一人称走看，脚下保持同一层地面；云海观测站围绕固定主体旋转、缩放，不会平移到云下。每个作品的操作图标都能打开本期说明。系统减弱动态时，首页直接显示稳定的彩色图，三维场景从静止机位开始；WebGL 2 不可用时显示渲染静帧。
+首页只展示 Blender 静帧。滚过每张作品卡片，同一画框里的 AO 白模会滑切为彩色渲染。打开作品才载入 3D：默认可看自动漫游，也可直接滚动页面。点击场景画面后，滑动、滚轮和场景快捷键才控制相机；点「退出操控」、按 Esc 或离开展厅可恢复滚动。万神殿用第一人称走看，脚下保持同一层地面；云海观测站围绕固定主体旋转、缩放，不会平移到云下。大阪新世界只开放限定俯瞰扇区。每个作品的操作图标都能打开本期说明。系统减弱动态时，首页直接显示稳定的彩色图，三维场景从静止机位开始；WebGL 2 不可用时显示渲染静帧。
 
 ## 作品与参考
 
@@ -12,10 +12,14 @@
 
 第二期的铜顶、悬桥与岩柱是原 Blender 网格。程序化颜色、法线、局部遮蔽和漫射照明经 Cycles 烘焙；原工程的云海全景供浏览器采样，另有同机位白模。
 
+第三期取最终重布光工程。网页保留街区、通天阁、公园和高速的几何，以临近灯光、远景层次和树冠密度区分前后景。照片不作为场景贴图。
+
 每张外部照片均独立保留原许可，**不随站点代码或模型改变许可**。首期两张照片取自 Wikimedia Commons，均等比缩小、移除元数据并重编码，未裁切；本仓库的缩小版同样按 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) 提供：
 
 - [Pantheon (Rome) - Dome interior.jpg](https://commons.wikimedia.org/wiki/File:Pantheon_(Rome)_-_Dome_interior.jpg) · Livioandronico2013
 - [Pantheon (Rome) interior.jpg](https://commons.wikimedia.org/wiki/File:Pantheon_(Rome)_interior.jpg) · Uhooep
+
+大阪外部参考：[Dick Thomas Johnson · 通天阁夜景](https://commons.wikimedia.org/wiki/File:Tsutenkaku_at_night_2019-04-12.jpg)（[CC BY 2.0](https://creativecommons.org/licenses/by/2.0/)），[Wiki.cullin · 新世界街景](https://commons.wikimedia.org/wiki/File:Shinsekai_street_view_toward_Ts%C5%ABtenkaku_at_night_in_Osaka,_Japan.jpg)（[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)）；等比缩小、移除元数据、重编码、未裁切。
 
 架构资料：[Rome Tourism · Pantheon](https://www.turismoroma.it/en/places/pantheon)。Three.js 与 meshoptimizer 分别保留 [Three.js MIT](vendor/three.LICENSE.txt)、[meshoptimizer MIT](vendor/meshoptimizer.LICENSE.txt) 许可。
 
