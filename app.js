@@ -58,7 +58,15 @@ function openPhoto(group,index,trigger,historyEnabled=true){
   $('lightnav').hidden=album.entries.length<2;
   set('dialogTitle',entry.label||entry.name);set('imagePosition',pad(index+1)+' / '+pad(album.entries.length));
   const photo=tag('figure',null,'light-photo'),meta=tag('div',null,'light-meta');
-  photo.append(image(dir+entry.file,entry.alt||entry.name,entry,false));
+  const alt=entry.alt||entry.name;
+  const preview=image(dir+(entry.preview||entry.file),alt,entry,false);
+  photo.append(preview);
+  if(entry.preview){
+    // Paint the already loaded thumbnail first. Swap only after decoding the
+    // large image; leave the useful preview in place on network/decode failure.
+    const original=image(dir+entry.file,alt,entry,false);
+    original.decode().then(()=>{if(preview.isConnected)preview.replaceWith(original)}).catch(()=>{});
+  }
   meta.append(entry.creator?credit(entry):tag('span',entry.alt||entry.label),link('查看原图',dir+entry.file));
   content.replaceChildren(photo,meta);
   $('previousImage').disabled=index===0;$('nextImage').disabled=index===album.entries.length-1;

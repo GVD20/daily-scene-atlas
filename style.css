@@ -32,7 +32,7 @@ button{display:inline-flex;align-items:center;justify-content:center;padding:0;b
 .rail-dash{width:22px;height:1px;background:currentColor;display:inline-block;flex:none;opacity:.6}
 .english-mark{color:var(--red);font:italic 400 clamp(31px,4.1vw,69px)/.96 var(--latin);letter-spacing:-.036em}
 .opening-note{align-self:end;min-width:0;max-width:36ch}
-.opening-note>p{font-weight:450;font-size:clamp(15px,1.4vw,21px);line-height:1.8}
+.opening-note>p{font-weight:450;font-size:clamp(15px,1.4vw,21px);line-height:1.8;text-wrap:pretty}
 .exhibit-heading{display:grid;grid-template-columns:minmax(0,1.85fr) minmax(240px,1fr);gap:6%;align-items:end;padding-block:clamp(37px,5.6vw,83px) clamp(27px,4.2vw,57px)}
 .exhibit-title{min-width:0}
 .exhibit-title h1{font:700 clamp(47px,7.1vw,107px)/1.1 var(--serif);letter-spacing:-.065em;margin:12px 0 10px;overflow-wrap:break-word}
@@ -142,8 +142,8 @@ body:has(.immersive),body:has(dialog[open]){overflow:hidden}
 #dialog.lightbox .dialog-head{padding:max(8px,env(safe-area-inset-top)) max(13px,env(safe-area-inset-right)) 7px max(13px,env(safe-area-inset-left))}
 #dialog.lightbox :focus-visible{outline-color:#ffdb8f}
 #dialog.lightbox #content{display:grid;padding:0 12px;grid-template-rows:minmax(0,1fr) auto;min-height:0;min-width:0}
-.light-photo{display:grid;place-items:center;min-height:0;margin:0;touch-action:pan-y pinch-zoom}
-.light-photo img{width:100%;height:100%;object-fit:contain;min-height:0;user-select:none}
+.light-photo{position:relative;display:block;min-height:0;margin:0;touch-action:pan-y pinch-zoom}
+.light-photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;min-height:0;user-select:none}
 .light-meta{display:flex;justify-content:space-between;align-items:baseline;gap:10px;color:#e3dbc7;font-size:13px;padding-top:8px;max-height:24dvh;overflow:auto}
 .light-meta a{color:white}
 .light-meta .credit-note{color:inherit;margin:1px 0}
