@@ -2,7 +2,6 @@
 import * as T from './vendor/engine.js';
 import { trafficLane } from './cinema.js';
 
-const dusk=new T.Color(0x27344a);
 const direction=new T.Vector3(),point=new T.Vector3(),node=new T.Object3D();
 const lampColor=new T.Color(),temp=new T.Vector3();
 const padColor=new T.Color(0xffdbac),redColor=new T.Color(0xff7e62);
@@ -77,13 +76,23 @@ function makeCars(scene,groups,mobile,software){
 }
 
 export async function setupOsakaLive(scene,model,item,data,dir,{mobile,software}){
+  const lighting=data.lighting??{},dusk=toColor(lighting.fogColor??0x27344a);
   scene.background=dusk;
-  const roadMap=item.lightmap?await new T.TextureLoader().loadAsync(dir+item.lightmap):null;
-  if(roadMap)roadMap.colorSpace=T.SRGBColorSpace;
-  const probeName=item.reflection??data.lighting?.reflection;
-  const probe=probeName?await new T.TextureLoader().loadAsync(dir+probeName):null;
-  if(probe)probe.colorSpace=T.SRGBColorSpace;
-  const lighting=data.lighting??{};
+  const loader=new T.TextureLoader();
+  const optional=async name=>{
+    if(!name)return null;
+    try{
+      const t=await loader.loadAsync(dir+name);
+      t.colorSpace=T.SRGBColorSpace;
+      return t;
+    }catch(e){
+      console.warn('Optional Osaka lighting texture unavailable:',name);
+      return null;
+    }
+  };
+  const [roadMap,probe,localProbe]=await Promise.all([
+    optional(item.lightmap),optional(item.reflection),optional(item.localReflection),
+  ]);
   const features=makeCars(scene,data.traffic?.loops??[],mobile,software);
   // Only car bodies need PBR illumination; the city material's own bake stays intact.
   scene.add(new T.HemisphereLight(0xa7c4f2,0x7b5550,.85));
@@ -97,7 +106,9 @@ export async function setupOsakaLive(scene,model,item,data,dir,{mobile,software}
   const active=features.cars.map(car=>({car,d:0})),sorted=dynamic.slice();
   const common={
     parallel:{value:0},
-    practical:{value:roadMap},probe:{value:probe},fog:{value:dusk},
+    practical:{value:roadMap},probe:{value:probe},localProbe:{value:localProbe},fog:{value:dusk},
+    center:{value:vec(...(lighting.localProbeCenter??[0,2.15,38]))},
+    radius:{value:lighting.localProbeRadius??24},probeYaw:{value:lighting.probeYaw??0},
     lampPos:{value:lampPos},lampTint:{value:lampTint},lampAim:{value:lampAim},
     mapBounds:{value:new T.Vector4(...(lighting.practicalBounds??[-166,-120,330,335]))},
   };
@@ -106,25 +117,31 @@ export async function setupOsakaLive(scene,model,item,data,dir,{mobile,software}
     if(m.map)m.map.anisotropy=software?1:mobile?2:4;
     const gloss=allowGloss(m,o),rough=m.userData.atlasRoughness??o.userData.atlasRoughness??.54;
     const original=m.onBeforeCompile;
-    m.customProgramCacheKey=()=>['atlas-osaka-live-v1',Number(!!roadMap),Number(!!probe),maxLights].join('_');
+    m.customProgramCacheKey=()=>['atlas-osaka-live-v1',Number(!!roadMap),Number(!!probe),Number(!!localProbe),maxLights].join('_');
     m.onBeforeCompile=(s,r)=>{
       original.call(m,s,r);
       Object.assign(s.uniforms,{
         atlasParallel:common.parallel,atlasPractical:common.practical,
-        atlasProbe:common.probe,atlasDusk:common.fog,atlasBounds:common.mapBounds,
+        atlasProbe:common.probe,atlasLocalProbe:common.localProbe,atlasDusk:common.fog,atlasBounds:common.mapBounds,
+        atlasProbeCenter:common.center,atlasProbeRadius:common.radius,atlasProbeYaw:common.probeYaw,
         atlasLightPos:common.lampPos,atlasLightTint:common.lampTint,atlasLightAim:common.lampAim,
         atlasFinish:{value:new T.Vector2(gloss,rough)},
       });
       s.vertexShader='varying vec3 atlasPos;\n'+s.vertexShader.replace('#include <worldpos_vertex>',
         '#include <worldpos_vertex>\n atlasPos=(modelMatrix*vec4(transformed,1.)).xyz;');
-      s.fragmentShader=(roadMap?'#define ATLAS_STREET_FORM\n':'')+(probe?'#define ATLAS_ENV_PROBE\n':'')+`
+      s.fragmentShader=(roadMap?'#define ATLAS_STREET_FORM\n':'')+(probe?'#define ATLAS_ENV_PROBE\n':'')+
+        (localProbe?'#define ATLAS_LOCAL_PROBE\n':'')+`
         #define ATLAS_LOCAL ${maxLights}
         varying vec3 atlasPos;
         uniform float atlasParallel;
-        uniform sampler2D atlasPractical,atlasProbe;
-        uniform vec3 atlasDusk;
+        uniform sampler2D atlasPractical,atlasProbe,atlasLocalProbe;
+        uniform vec3 atlasDusk,atlasProbeCenter;
+        uniform float atlasProbeYaw,atlasProbeRadius;
         uniform vec4 atlasBounds,atlasLightPos[ATLAS_LOCAL],atlasLightTint[ATLAS_LOCAL],atlasLightAim[ATLAS_LOCAL];
         uniform vec2 atlasFinish;
+        vec2 reflectionUV(vec3 r) {
+          return vec2(fract(atan(r.z,r.x)*.15915494+.5+atlasProbeYaw/360.),asin(clamp(r.y,-1.,1.))*.31830989+.5);
+        }
       `+s.fragmentShader.replace('#include <opaque_fragment>',`
         vec3 n=normalize(cross(dFdx(atlasPos),dFdy(atlasPos)));
         vec3 ray=normalize(cameraPosition-atlasPos);
@@ -145,10 +162,21 @@ export async function setupOsakaLive(scene,model,item,data,dir,{mobile,software}
         vec3 reflected=reflect(-eye,n);
         vec3 refl=mix(atlasDusk*.68,vec3(.27,.261,.325),smoothstep(-.16,.82,reflected.y));
         #ifdef ATLAS_ENV_PROBE
-          vec2 envUV=vec2(atan(reflected.z,reflected.x)*.15915494+.5,asin(clamp(reflected.y,-1.,1.))*.31830989+.5);
-          refl=mix(refl,texture2D(atlasProbe,envUV).rgb,.68);
+          if(gloss>.15)refl=mix(refl,texture2D(atlasProbe,reflectionUV(reflected),rough*4.).rgb,.78);
         #endif
-        outgoingLight+=refl*gloss*(.012+.23*horizon*horizon)*(1.-.60*rough);
+        #ifdef ATLAS_LOCAL_PROBE
+          vec3 rel=atlasPos-atlasProbeCenter;
+          float localDistance=length(rel);
+          if(gloss>.16&&localDistance<atlasProbeRadius){
+            // Sphere-proxy parallax keeps arcade lights aligned on nearby wet paving.
+            float e=dot(rel,reflected);
+            float hit=-e+sqrt(max(0.,e*e+atlasProbeRadius*atlasProbeRadius-dot(rel,rel)));
+            vec3 localRay=normalize(rel+reflected*hit);
+            float blend=1.-smoothstep(atlasProbeRadius*.38,atlasProbeRadius,localDistance);
+            refl=mix(refl,texture2D(atlasLocalProbe,reflectionUV(localRay),rough*3.5).rgb,blend);
+          }
+        #endif
+        outgoingLight+=refl*gloss*(.034+.43*horizon*horizon)*(1.-.68*rough);
         vec3 moving=vec3(0.);
         for(int i=0;i<ATLAS_LOCAL;i++){
           vec3 L=atlasLightPos[i].xyz-atlasPos;

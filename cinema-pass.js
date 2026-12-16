@@ -1,7 +1,7 @@
 /* Depth-reprojected camera motion blur; the city itself is rendered only once. */
 import * as T from './vendor/engine.js';
 
-export function createCinemaPass(renderer,mobile){
+export function createCinemaPass(renderer,mobile,lighting={}){
   const gl=renderer.getContext();
   const hdr=gl.getExtension('EXT_color_buffer_float');
   const target=new T.WebGLRenderTarget(1,1,{
@@ -13,10 +13,11 @@ export function createCinemaPass(renderer,mobile){
     new T.Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3));
   const matrix=new T.Matrix4(),previous=new T.Matrix4(),size=new T.Vector2();
   const material=new T.ShaderMaterial({
-    defines:{ATLAS_TAPS:mobile?3:5},depthTest:false,depthWrite:false,toneMapped:false,
+    defines:{ATLAS_TAPS:mobile?3:5,ATLAS_GLOW:mobile?2:4},depthTest:false,depthWrite:false,toneMapped:false,
     uniforms:{image:{value:target.texture},depthMap:{value:target.depthTexture},
       currentInverse:{value:matrix},lastViewProjection:{value:previous},
-      pixel:{value:new T.Vector2(1,1)},maxTrail:{value:mobile?8.:16.}},
+      pixel:{value:new T.Vector2(1,1)},maxTrail:{value:mobile?8.:16.},
+      glowLimit:{value:(lighting.bloomThreshold??.76)*.68},glowStrength:{value:(lighting.bloomStrength??.48)*(mobile ? .36 : .54)}},
     vertexShader:`
       varying vec2 tex;
       void main(){tex=position.xy*.5+.5;gl_Position=vec4(position.xy,0.,1.);}
@@ -26,7 +27,12 @@ export function createCinemaPass(renderer,mobile){
       uniform sampler2D image, depthMap;
       uniform mat4 currentInverse,lastViewProjection;
       uniform vec2 pixel;
-      uniform float maxTrail;
+      uniform float maxTrail,glowLimit,glowStrength;
+      vec3 luminous(vec2 p){
+        vec3 col=texture2D(image,clamp(p,.5*pixel,1.-.5*pixel)).rgb;
+        float value=dot(col,vec3(.2126,.7152,.0722));
+        return col*smoothstep(glowLimit,glowLimit+.33,value);
+      }
       void main(){
         vec3 sharp=texture2D(image,tex).rgb;
         float depth=texture2D(depthMap,tex).x;
@@ -56,6 +62,11 @@ export function createCinemaPass(renderer,mobile){
           }
           gl_FragColor=vec4(sharp,1.);
         }
+        vec3 aura=luminous(tex+vec2(2.3,0.)*pixel)+luminous(tex-vec2(2.3,0.)*pixel);
+        #if ATLAS_GLOW > 2
+          aura+=luminous(tex+vec2(0.,2.3)*pixel)+luminous(tex-vec2(0.,2.3)*pixel);
+        #endif
+        gl_FragColor.rgb+=aura*(glowStrength/float(ATLAS_GLOW));
         #include <colorspace_fragment>
       }
     `,

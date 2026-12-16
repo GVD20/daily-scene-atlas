@@ -6,12 +6,11 @@
   "location": "Osaka, Japan",
   "subtitle": "蓝调时刻",
   "text": "通天阁在蓝灰色屋顶间亮起，阪神高速上的车灯穿过街区。往南看，天王寺公园把一片暗色留在城市里。",
-  "note": "这是对大阪新世界蓝调时刻的风格化重建，不是逐栋测绘。网页从重布光后的 Blender 工程保留通天阁、商店街、高速、建筑与公园布局；远楼和树冠用轻量网格，街区灯光从 Cycles 烘焙。可从限定的俯瞰角度环绕，不进入街面。",
+  "note": "这是对大阪新世界蓝调时刻的风格化重建，不是逐栋测绘。浏览器从正交远景拉开视场，沿复原的 FPV 路线掠过高速、商店街与通天阁，再逆向飞回封面机位。静态材质与全局光照来自 Cycles 烘焙；车流、灯光变化、运动模糊和视角相关的反射在网页中计算，不播放影片。",
   "model": "scene.glb",
   "poster": "main.webp",
   "galleryAO": "white-ao.webp",
   "galleryFocus": "51% 52%",
-  "lightmap": "practical.webp",
   "stills": [
     {
       "file": "main.webp",
@@ -51,7 +50,7 @@
       "changes": "等比缩小、移除元数据、重编码；未裁切"
     }
   ],
-  "lighting": "osaka",
+  "lighting": "osaka-live",
   "camera": {
     "controls": {
       "mode": "orbit",
@@ -123,5 +122,8 @@
         697.81
       ]
     ]
-  }
+  },
+  "cinema": "sequence.json",
+  "reflection": "probe-city.jpg",
+  "localReflection": "probe-arcade.jpg"
 }

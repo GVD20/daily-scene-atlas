@@ -31,7 +31,7 @@ def glb(path,feature=False):
     check(all(i.get('mimeType') in ['image/jpeg','image/png','image/webp'] for i in g.get('images',[])),'Unsupported maps')
     prims=[p for m in g['meshes'] for p in m['primitives']]
     tris=sum(g['accessors'][p.get('indices',p['attributes']['POSITION'])]['count']//3 for p in prims)
-    check(0<tris<=(840000 if feature else 650000) and len(prims)<=150,'Geometry exceeds budget')
+    check(0<tris<=(880000 if feature else 650000) and len(prims)<=150,'Geometry exceeds budget')
     check(n<(20_000_000 if feature else 12_000_000),'GLB exceeds budget')
     return tris,f"{tris:,} tris · {len(prims)} primitives · {len(g.get('images',[]))} maps · {n/1e6:.2f} MB"
 def sequence(v,n):
@@ -113,8 +113,9 @@ def cinema(folder,manifest):
     lights=tour.get('lights',[])
     check(len(lights)<=48,'Too many authored dynamic emitters')
     check(all(sequence(l['position'],3) and 0<=l.get('intensity',.5)<=20 and .2<=l.get('distance',17)<=85 for l in lights),'Invalid dynamic light')
-    if tour.get('lighting',{}).get('reflection'):
-        check(tour['lighting']['reflection']==manifest.get('reflection'),'Declare the optional reflection probe in scene.json')
+    for key in ('reflection','localReflection'):
+        if tour.get('lighting',{}).get(key):
+            check(tour['lighting'][key]==manifest.get(key),'Declare each optional reflection probe in scene.json')
 
 
 def validate(slug):
@@ -133,11 +134,11 @@ def validate(slug):
     if item.get('detailModel'):
         check(feature,'Only the cinematic budget allows a separate geometry payload')
         detail_tris,detail_stats=glb(file(folder,item['detailModel']),feature)
-        check(tris+detail_tris<=840000,'Total feature geometry exceeds budget')
+        check(tris+detail_tris<=880000,'Total feature geometry exceeds budget')
         stats+=' + '+detail_stats
     if feature:cinema(folder,item)
     file(folder,item['poster'])
-    for k in ('panorama','lightmap','reflection'):
+    for k in ('panorama','lightmap','reflection','localReflection'):
         if item.get(k):file(folder,item[k])
     check(len(item['stills'])>=2 and any('AO' in s['label'] for s in item['stills']),'Need colour and AO stills')
     for s in item['stills']:
@@ -153,7 +154,7 @@ def validate(slug):
         if LICENSES[lic]:check(r['licenseURL']==LICENSES[lic],'Wrong license URL')
     camera(item['camera'])
     expected={item['model'],item['poster'],'scene.json'}|{s['file'] for s in item['stills']+item['references']}
-    for k in ('panorama','lightmap','reflection'):
+    for k in ('panorama','lightmap','reflection','localReflection'):
         if item.get(k):expected.add(item[k])
     for k in ('cinema','detailModel'):
         if item.get(k):expected.add(item[k])

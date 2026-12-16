@@ -16,6 +16,7 @@ function test(rig){
   const film=createFilm(rig),{duration,hold,transit,fpvSeconds}=film;
   for(const aspect of [.462,1.7778,2.35]){
     same(film.sample(0,aspect),film.sample(duration,aspect));
+    same(film.sample(.016,aspect),film.sample(0,aspect)); // held cover has no blur history seam
     same(film.sample(-.0001,aspect),film.sample(0,aspect));
     const first=film.sample(hold+transit,aspect),last=film.sample(hold+transit+fpvSeconds,aspect);
     same(first,film.getPath(0,aspect,film.sample(0,aspect)));

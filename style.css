@@ -160,3 +160,9 @@ body:has(.immersive){overflow:hidden}
 @media(min-width:761px) and (min-height:550px){
  #controls #release3d{bottom:0}
 }
+
+/* The title and reference wall yield to the actual Osaka flight. */
+#stage.ready[data-tour="film"] :is(.plate,#scraps){transition:opacity .35s,visibility .35s}
+#stage.ready[data-tour="film"][data-cinema-view="flight"] :is(.plate,#scraps){opacity:0;visibility:hidden;pointer-events:none}
+#stage.ready[data-tour="film"][data-cinema-view="flight"] .shade{background:linear-gradient(180deg,#090d1756,transparent 17%,transparent 72%,#080b18a0)}
+@media(prefers-reduced-motion:reduce){#stage.ready[data-tour="film"] :is(.plate,#scraps){transition:none}}

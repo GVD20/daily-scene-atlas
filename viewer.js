@@ -25,8 +25,10 @@ export async function start(item,dir,showHelp){
     blurPose=cinema.filmPose();
     blurCamera=new T.PerspectiveCamera(50,1,camera.near,camera.far);
     if(!software){
-      const {createCinemaPass}=await import('./cinema-pass.js');
-      blurPass=createCinemaPass(renderer,mobile);
+      try{
+        const {createCinemaPass}=await import('./cinema-pass.js');
+        blurPass=createCinemaPass(renderer,mobile,data.lighting);
+      }catch(e){console.warn('Osaka postprocessing unavailable; keeping live rendering.',e)}
     }
     stage.dataset.tour='film';
   }
@@ -232,22 +234,30 @@ export async function start(item,dir,showHelp){
   if(dynamic)stage.dataset.traffic=String(dynamic.carCount);
   function draw(){
     cameraPose();
+    if(film){
+      const view=filmPose.perspective>.18?'flight':'cover';
+      if(stage.dataset.cinemaView!==view)stage.dataset.cinemaView=view;
+    }
     if(dynamic)dynamic.update(environmentTime,camera,1-filmPose.perspective);
     const t=film&&phase*film.duration;
-    if(blurPass&&!paused&&!transition&&!reduced.matches&&!lowQuality&&t>film.hold+.025){
+    if(blurPass&&!paused&&!transition&&!reduced.matches&&!lowQuality){
       const shutter=clamp(data.fpv.shutter??.4,.2,.9)/data.fpv.fps;
-      film.sample(t-shutter,camera.aspect,blurPose);
+      film.sample(t<film.hold?t:t-shutter,camera.aspect,blurPose);
       cinema.setFilmCamera(blurCamera,blurPose);
       blurPass.render(scene,camera,blurCamera);
     }else renderer.render(scene,camera);
     changed=false;
   }
-  let badProgram=false;
+  let badProgram=false,postError=false;
   renderer.debug.onShaderError=(gl,p,v,f)=>{
+    if(blurPass&&gl.getShaderSource(f)?.includes('lastViewProjection')){
+      postError=true;console.warn('Osaka postprocessing unsupported; keeping live rendering.');return;
+    }
     badProgram=true;
     console.error(gl.getShaderInfoLog(v),gl.getShaderInfoLog(f),gl.getProgramInfoLog(p));
   };
   draw();
+  if(postError){blurPass.dispose();blurPass=null;draw()}
   if(badProgram)throw new Error('WebGL shader failed');
   stage.classList.add('ready');
   $('controls').hidden=false;$('status').hidden=true;
@@ -470,21 +480,24 @@ export async function start(item,dir,showHelp){
   window.addEventListener('blur',()=>setControl(false));
   window.addEventListener('keydown',e=>{if(e.key==='Tab')canvas.classList.add('keyboard-focus')});
   const key=(...names)=>Number(names.some(k=>down.has(k)));
-  let last=performance.now(),lastDraw=0,frameScore=0,metricTime=0;
+  let last=performance.now(),lastDraw=0,slowTime=0,metricTime=0;
+  if(film)document.addEventListener('visibilitychange',()=>{last=performance.now()});
   function tick(now){
     if(!running)return;
     requestAnimationFrame(tick);
-    const raw=(now-last)/1000,dt=Math.min(film ? .22 : .08,Math.max(0,raw));last=now;
+    const raw=Math.max(0,(now-last)/1000),dt=film?raw:Math.min(.08,raw);last=now;
+    // The authored cut keeps wall-clock time if a GPU skips a frame; manual input stays capped.
     if(!visible||document.hidden||$('dialog').open)return;
     if(film){
       if(!reduced.matches&&(!paused||controlling)){
         environmentTime+=dt;changed=true;
       }
-      if(!paused&&!lowQuality&&!software&&raw<.45){
-        frameScore+=Number(raw>.045);metricTime+=dt;
-        if(metricTime>3.6){
-          if(frameScore>19){lowQuality=true;resize()}
-          frameScore=0;metricTime=0;
+      if(!paused&&!lowQuality&&!software&&raw<1){
+        const measured=Math.min(.5,raw);
+        slowTime+=raw>.045?measured:0;metricTime+=measured;
+        if(metricTime>3.2){
+          if(slowTime/metricTime>.64){lowQuality=true;resize()}
+          slowTime=0;metricTime=0;
         }
       }
       if(aerialIntro){
@@ -520,13 +533,14 @@ export async function start(item,dir,showHelp){
     }
     if(touchDirty){updateTouch();touchDirty=false}
     if(down.size){
-      const s=dt*5*policy.speed;
+      const motionDt=film?Math.min(.10,dt):dt;
+      const s=motionDt*5*policy.speed;
       const side=key('KeyD','ArrowRight')-key('KeyA','ArrowLeft');
       const ahead=key('KeyW','ArrowUp')-key('KeyS','ArrowDown');
       if(kind==='look'){yaw+=side*dt;pitch+=ahead*dt;bound()}
       else move(s*side,s*ahead,s*(key('KeyE')-key('KeyQ')));
     }
-    if(changed&&(!film||!mobile||now-lastDraw>=31||paused)){draw();lastDraw=now}
+    if(changed&&(!film||!mobile||now-lastDraw>=31||(paused&&!controlling))){draw();lastDraw=now}
   }
   requestAnimationFrame(tick);
 }
