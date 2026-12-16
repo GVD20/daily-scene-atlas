@@ -7,36 +7,150 @@
   "subtitle": "正午未至",
   "text": "从门廊边缘抬头，五圈凹格一层层退向天眼。沿着光柱往下看，日光擦过柱头，最后停在红色的石墙上。",
   "note": "圆厅内径与穹顶高度都取 43.3 米。140 个凹格逐层向内砌出，天眼是一处直径约 8.9 米的真开口。阳光角度为构图设定，祭坛与纹饰做了简化，并非考古测绘。",
-  "reading": {"text": "建筑资料 · Rome Tourism", "url": "https://www.turismoroma.it/en/places/pantheon"},
+  "reading": {
+    "text": "建筑资料 · Rome Tourism",
+    "url": "https://www.turismoroma.it/en/places/pantheon"
+  },
   "model": "scene.glb",
   "poster": "main.webp",
   "galleryAO": "white-ao.webp",
   "galleryFocus": "50% 34%",
   "stills": [
-    {"file":"main.webp","label":"彩色","alt":"从圆厅望向穹顶，日光落在右侧的墙上"},
-    {"file":"white-ao.webp","label":"AO 白模","alt":"同一机位的环境遮蔽白模"},
-    {"file":"detail.webp","label":"穹顶","alt":"从圆厅中央仰望天眼与凹格"}
+    {
+      "file": "main.webp",
+      "label": "彩色",
+      "alt": "从圆厅望向穹顶，日光落在右侧的墙上",
+      "width": 1280,
+      "height": 1600
+    },
+    {
+      "file": "white-ao.webp",
+      "label": "AO 白模",
+      "alt": "同一机位的环境遮蔽白模",
+      "width": 1280,
+      "height": 1600
+    },
+    {
+      "file": "detail.webp",
+      "label": "穹顶",
+      "alt": "从圆厅中央仰望天眼与凹格",
+      "width": 1600,
+      "height": 1200
+    }
   ],
   "references": [
-    {"file":"reference-dome.jpg","name":"天眼与凹格","title":"Pantheon (Rome) - Dome interior.jpg","creator":"Livioandronico2013","source":"https://commons.wikimedia.org/wiki/File:Pantheon_(Rome)_-_Dome_interior.jpg","license":"CC BY-SA 4.0","licenseURL":"https://creativecommons.org/licenses/by-sa/4.0/","changes":"等比缩小、移除元数据、重编码；未裁切"},
-    {"file":"reference-hall.jpg","name":"圆厅与祭坛","title":"Pantheon (Rome) interior.jpg","creator":"Uhooep","source":"https://commons.wikimedia.org/wiki/File:Pantheon_(Rome)_interior.jpg","license":"CC BY-SA 4.0","licenseURL":"https://creativecommons.org/licenses/by-sa/4.0/","changes":"等比缩小、移除元数据、重编码；未裁切"}
+    {
+      "file": "reference-dome.jpg",
+      "name": "天眼与凹格",
+      "title": "Pantheon (Rome) - Dome interior.jpg",
+      "creator": "Livioandronico2013",
+      "source": "https://commons.wikimedia.org/wiki/File:Pantheon_(Rome)_-_Dome_interior.jpg",
+      "license": "CC BY-SA 4.0",
+      "licenseURL": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "changes": "等比缩小、移除元数据、重编码；未裁切",
+      "width": 1000,
+      "height": 761
+    },
+    {
+      "file": "reference-hall.jpg",
+      "name": "圆厅与祭坛",
+      "title": "Pantheon (Rome) interior.jpg",
+      "creator": "Uhooep",
+      "source": "https://commons.wikimedia.org/wiki/File:Pantheon_(Rome)_interior.jpg",
+      "license": "CC BY-SA 4.0",
+      "licenseURL": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "changes": "等比缩小、移除元数据、重编码；未裁切",
+      "width": 1000,
+      "height": 667
+    }
   ],
   "lighting": "pantheon",
   "camera": {
-    "controls": {"mode":"walk", "pitch":[-40,86], "speed":0.82},
+    "controls": {
+      "mode": "walk",
+      "pitch": [
+        -40,
+        86
+      ],
+      "speed": 0.82
+    },
     "duration": 74,
     "fov": 82,
     "mobileFov": 94,
-    "bounds": {"radius": 18.92, "height": [1.68, 1.68]},
+    "bounds": {
+      "radius": 18.92,
+      "height": [
+        1.68,
+        1.68
+      ]
+    },
     "keys": [
-      [0, 1.68, 18.05, 0, 32],
-      [-2.4, 1.68, 14.3, 11, 24],
-      [-2.9, 1.68, 8.2, 30, 14],
-      [-1.0, 1.68, 1.4, 43, 26],
-      [2.0, 1.68, -2.6, 58, 61],
-      [5.0, 1.68, 1.0, 3, 79],
-      [5.8, 1.68, 8.4, -21, 59],
-      [3.1, 1.68, 15.4, -11, 36]
+      [
+        0,
+        1.68,
+        18.05,
+        0,
+        32
+      ],
+      [
+        -2.4,
+        1.68,
+        14.3,
+        11,
+        24
+      ],
+      [
+        -2.9,
+        1.68,
+        8.2,
+        30,
+        14
+      ],
+      [
+        -1.0,
+        1.68,
+        1.4,
+        43,
+        26
+      ],
+      [
+        2.0,
+        1.68,
+        -2.6,
+        58,
+        61
+      ],
+      [
+        5.0,
+        1.68,
+        1.0,
+        3,
+        79
+      ],
+      [
+        5.8,
+        1.68,
+        8.4,
+        -21,
+        59
+      ],
+      [
+        3.1,
+        1.68,
+        15.4,
+        -11,
+        36
+      ]
     ]
-  }
+  },
+  "videos": [
+    {
+      "file": "walkthrough.mp4",
+      "poster": "main.webp",
+      "label": "万神殿漫游",
+      "description": "6 秒竖屏短片。从圆厅走向光柱，仰看天眼和穹顶的五圈凹格。",
+      "width": 576,
+      "height": 720
+    }
+  ]
 }

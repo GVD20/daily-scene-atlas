@@ -28,77 +28,107 @@
     {
       "file": "main.webp",
       "label": "暮色航标",
-      "alt": "薄暮中的深青浮台、亮窗与红色航标"
+      "alt": "薄暮中的深青浮台、亮窗与红色航标",
+      "width": 1600,
+      "height": 900
     },
     {
       "file": "dawn.webp",
       "label": "晨光",
-      "alt": "清晨从船侧看酒吧与海面"
+      "alt": "清晨从船侧看酒吧与海面",
+      "width": 1600,
+      "height": 900
     },
     {
       "file": "saloon.webp",
       "label": "吧台内",
-      "alt": "晚间从室内望向无人吧台"
+      "alt": "晚间从室内望向无人吧台",
+      "width": 1600,
+      "height": 900
     },
     {
       "file": "first-light.webp",
       "label": "窗边晨光",
-      "alt": "物件和木作被晨光轻轻照亮"
+      "alt": "物件和木作被晨光轻轻照亮",
+      "width": 1600,
+      "height": 900
     },
     {
       "file": "old-fashioned.webp",
       "label": "古典杯",
-      "alt": "暮色中的威士忌杯、冰块与反射"
+      "alt": "暮色中的威士忌杯、冰块与反射",
+      "width": 1600,
+      "height": 900
     },
     {
       "file": "gimlet.webp",
       "label": "金莱姆",
-      "alt": "晨光下的杯口、青柠和玻璃"
+      "alt": "晨光下的杯口、青柠和玻璃",
+      "width": 1600,
+      "height": 900
     },
     {
       "file": "phosphor.webp",
       "label": "末班信号",
-      "alt": "亮着绿字的老式 CRT 和古董收音机"
+      "alt": "亮着绿字的老式 CRT 和古董收音机",
+      "width": 1600,
+      "height": 900
     },
     {
       "file": "shelf.webp",
       "label": "瓶架",
-      "alt": "暖光勾出层叠的瓶身与标签"
+      "alt": "暖光勾出层叠的瓶身与标签",
+      "width": 1600,
+      "height": 900
     },
     {
       "file": "booth.webp",
       "label": "卡座",
-      "alt": "从清晨吧台边望向红色卡座"
+      "alt": "从清晨吧台边望向红色卡座",
+      "width": 1600,
+      "height": 900
     },
     {
       "file": "mooring.webp",
       "label": "系泊",
-      "alt": "海面与靠在浮台旁的小船"
+      "alt": "海面与靠在浮台旁的小船",
+      "width": 1600,
+      "height": 900
     },
     {
       "file": "prism.webp",
       "label": "杯中棱镜",
-      "alt": "棱面玻璃折射木吧台暖光，杯口搭着一片橙皮"
+      "alt": "棱面玻璃折射木吧台暖光，杯口搭着一片橙皮",
+      "width": 1600,
+      "height": 900
     },
     {
       "file": "taps.webp",
       "label": "龙头",
-      "alt": "晨光里排列的金属酒龙头"
+      "alt": "晨光里排列的金属酒龙头",
+      "width": 1600,
+      "height": 900
     },
     {
       "file": "white-ao.webp",
       "label": "AO 白模",
-      "alt": "与暮色主图共用机位的 Cycles 环境遮蔽白模"
+      "alt": "与暮色主图共用机位的 Cycles 环境遮蔽白模",
+      "width": 1600,
+      "height": 900
     },
     {
       "file": "interior-ao.webp",
       "label": "吧内 AO",
-      "alt": "从吧台内看木梁、瓶架和高脚椅的白模"
+      "alt": "从吧台内看木梁、瓶架和高脚椅的白模",
+      "width": 1600,
+      "height": 900
     },
     {
       "file": "contact.webp",
       "label": "组图",
-      "alt": "整套日夜静帧的 Blender 组图"
+      "alt": "整套日夜静帧的 Blender 组图",
+      "width": 1997,
+      "height": 2450
     }
   ],
   "references": [
@@ -108,7 +138,9 @@
       "title": "《末班信号》概念草图",
       "creator": "生成概念图",
       "license": "AI generated",
-      "changes": "取三组原创方案的中间一幅；裁为正方形、压缩为 WebP。未使用私人参考照片。"
+      "changes": "取三组原创方案的中间一幅；裁为正方形、压缩为 WebP。未使用私人参考照片。",
+      "width": 724,
+      "height": 724
     }
   ],
   "camera": {
@@ -256,5 +288,24 @@
       "width": 1280,
       "height": 720
     }
-  ]
+  ],
+  "posters": [
+    {
+      "file": "poster-front.webp",
+      "preview": "poster-front-thumb.webp",
+      "label": "正面 · 开幕夜",
+      "alt": "《末班信号》开幕夜主视觉：暮色中亮着红色航标的浮吧。",
+      "width": 1600,
+      "height": 2400
+    },
+    {
+      "file": "poster-back.webp",
+      "preview": "poster-back-thumb.webp",
+      "label": "背面 · 酒单与船票",
+      "alt": "《末班信号》原创酒单与 0376 号往返船票。",
+      "width": 1600,
+      "height": 2400
+    }
+  ],
+  "posterPDF": "poster-menu.pdf"
 }

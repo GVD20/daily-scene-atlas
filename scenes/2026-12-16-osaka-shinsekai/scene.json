@@ -15,17 +15,23 @@
     {
       "file": "main.webp",
       "label": "彩色",
-      "alt": "蓝调时刻从高处望向通天阁、阪神高速和天王寺公园"
+      "alt": "蓝调时刻从高处望向通天阁、阪神高速和天王寺公园",
+      "width": 1051,
+      "height": 1440
     },
     {
       "file": "white-ao.webp",
       "label": "AO 白模",
-      "alt": "同一俯瞰机位的环境遮蔽白模，保留街区、树冠和通天阁轮廓"
+      "alt": "同一俯瞰机位的环境遮蔽白模，保留街区、树冠和通天阁轮廓",
+      "width": 1051,
+      "height": 1440
     },
     {
       "file": "detail.webp",
       "label": "移轴",
-      "alt": "重布光后同一街区的移轴微缩效果"
+      "alt": "重布光后同一街区的移轴微缩效果",
+      "width": 1051,
+      "height": 1440
     }
   ],
   "references": [
@@ -37,7 +43,9 @@
       "source": "https://commons.wikimedia.org/wiki/File:Tsutenkaku_at_night_2019-04-12.jpg",
       "license": "CC BY 2.0",
       "licenseURL": "https://creativecommons.org/licenses/by/2.0/",
-      "changes": "等比缩小、移除元数据、重编码；未裁切"
+      "changes": "等比缩小、移除元数据、重编码；未裁切",
+      "width": 693,
+      "height": 1040
     },
     {
       "file": "reference-street.jpg",
@@ -47,7 +55,9 @@
       "source": "https://commons.wikimedia.org/wiki/File:Shinsekai_street_view_toward_Ts%C5%ABtenkaku_at_night_in_Osaka,_Japan.jpg",
       "license": "CC0 1.0",
       "licenseURL": "https://creativecommons.org/publicdomain/zero/1.0/",
-      "changes": "等比缩小、移除元数据、重编码；未裁切"
+      "changes": "等比缩小、移除元数据、重编码；未裁切",
+      "width": 1040,
+      "height": 585
     }
   ],
   "lighting": "osaka-live",
@@ -125,5 +135,15 @@
   },
   "cinema": "sequence.json",
   "reflection": "probe-city.jpg",
-  "localReflection": "probe-arcade.jpg"
+  "localReflection": "probe-arcade.jpg",
+  "videos": [
+    {
+      "file": "fpv.mp4",
+      "poster": "main.webp",
+      "label": "新世界 · FPV 短片",
+      "description": "12 秒 Cycles 离线短片。从屋顶降到商店街，再沿通天阁跃回天际。上方可操控的是另一条实时飞行路线。",
+      "width": 1280,
+      "height": 720
+    }
+  ]
 }

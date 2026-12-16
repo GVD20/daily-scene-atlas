@@ -14,26 +14,96 @@
   "skyYaw": 0,
   "galleryFocus": "48% 52%",
   "stills": [
-    {"file":"main.webp","label":"彩色","alt":"暮光中的铜顶观测室、玄武岩柱和云海"},
-    {"file":"white-ao.webp","label":"AO 白模","alt":"移去颜色与天空后的观测站遮蔽白模"},
-    {"file":"detail.webp","label":"悬桥","alt":"从实验舱附近看桁架悬桥和铜顶主楼"}
+    {
+      "file": "main.webp",
+      "label": "彩色",
+      "alt": "暮光中的铜顶观测室、玄武岩柱和云海",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "white-ao.webp",
+      "label": "AO 白模",
+      "alt": "移去颜色与天空后的观测站遮蔽白模",
+      "width": 1120,
+      "height": 700
+    },
+    {
+      "file": "detail.webp",
+      "label": "悬桥",
+      "alt": "从实验舱附近看桁架悬桥和铜顶主楼",
+      "width": 1120,
+      "height": 840
+    }
   ],
   "references": [],
   "lighting": "observatory",
   "camera": {
-    "controls": {"mode":"orbit", "target":[5.0,3.0,0.2], "yaw":[-68,67], "pitch":[-29,-4], "distance":[14,45], "speed":1.25},
+    "controls": {
+      "mode": "orbit",
+      "target": [
+        5.0,
+        3.0,
+        0.2
+      ],
+      "yaw": [
+        -68,
+        67
+      ],
+      "pitch": [
+        -29,
+        -4
+      ],
+      "distance": [
+        14,
+        45
+      ],
+      "speed": 1.25
+    },
     "duration": 72,
     "fov": 52,
     "mobileFov": 68,
     "keys": [
-      [4,8,41],
-      [-8,8,29],
-      [-12,7,20],
-      [-5,6,17],
-      [9,6,15],
-      [19,7.5,12],
-      [29,10,17],
-      [24,12.3,31]
+      [
+        4,
+        8,
+        41
+      ],
+      [
+        -8,
+        8,
+        29
+      ],
+      [
+        -12,
+        7,
+        20
+      ],
+      [
+        -5,
+        6,
+        17
+      ],
+      [
+        9,
+        6,
+        15
+      ],
+      [
+        19,
+        7.5,
+        12
+      ],
+      [
+        29,
+        10,
+        17
+      ],
+      [
+        24,
+        12.3,
+        31
+      ]
     ]
   }
 }

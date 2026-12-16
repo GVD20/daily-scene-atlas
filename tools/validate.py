@@ -187,6 +187,11 @@ def validate(slug):
     check(len(item['stills'])>=2 and any('AO' in s['label'] for s in item['stills']),'Need colour and AO stills')
     for s in item['stills']:
         file(folder,s['file']);check(solid(s['alt']) and solid(s['label']),'Missing still label')
+    def size_fields(entry):
+        if 'width' in entry or 'height' in entry:
+            check(all(type(entry.get(k)) is int and 48<=entry[k]<=8192 for k in ('width','height')),'Invalid image dimensions')
+    for entry in item['stills']+item['references']:size_fields(entry)
+    if 'galleryRatio' in item:check(.45<=item['galleryRatio']<=3,'Invalid gallery framing')
     if item.get('galleryAO'):
         check(any(s['file']==item['galleryAO'] and 'AO' in s['label'] for s in item['stills']),'Gallery AO must be a matching original AO still')
     if item['lighting']=='floating-bar':
@@ -209,6 +214,25 @@ def validate(slug):
         if item.get(k):expected.add(item[k])
     for k in ('cinema','detailModel'):
         if item.get(k):expected.add(item[k])
+    posters=item.get('posters',[])
+    check(isinstance(posters,list) and len(posters)<=8,'Too many exhibition posters')
+    poster_bytes=0
+    for p in posters:
+        check(solid(p['label']) and solid(p['alt']),'Missing poster label')
+        size_fields(p)
+        check(all(k in p for k in ('width','height')),'Poster requires dimensions')
+        full=file(folder,p['file'],'webp|jpe?g')
+        poster_bytes+=full.stat().st_size;clean_asset(full);expected.add(full.name)
+        if p.get('preview'):
+            thumb=file(folder,p['preview'],'webp|jpe?g')
+            check(thumb.stat().st_size<450_000,'Poster thumbnail exceeds 450 kB')
+            clean_asset(thumb);expected.add(thumb.name)
+    if item.get('posterPDF'):
+        check(posters,'Declare each published poster page')
+        pdf=file(folder,item['posterPDF'],'pdf');clean_asset(pdf)
+        with pdf.open('rb') as f:check(f.read(5)==b'%PDF-','Expected native poster PDF')
+        poster_bytes+=pdf.stat().st_size;expected.add(pdf.name)
+    check(poster_bytes<22_000_000,'On-demand poster/PDF budget')
     videos=item.get('videos',[])
     check(len(videos)<=4,'Too many native films')
     movie_bytes=0
@@ -219,11 +243,12 @@ def validate(slug):
         size=mp4.stat().st_size
         with mp4.open('rb') as f:check(f.read(8)[4:]==b'ftyp','Expected MP4 file')
         check(size<64_000_000,'Film exceeds 64 MB')
+        clean_asset(mp4)
         movie_bytes+=size;expected.update([mp4.name,poster.name])
     check(movie_bytes<112_000_000,'Total optional film byte budget')
     check({f.name for f in folder.iterdir()}==expected,'Remove unlisted assets in '+slug)
     max_size=26_000_000 if (feature or item['lighting']=='floating-bar') else 16_000_000
-    check(sum(i.stat().st_size for i in folder.iterdir())-movie_bytes<max_size,'Scene exceeds byte budget excl. on-demand films')
+    check(sum(i.stat().st_size for i in folder.iterdir())-movie_bytes-poster_bytes<max_size,'Scene exceeds byte budget excl. on-demand films')
     if item['lighting']=='floating-bar':
         for name in expected-{'scene.json'}:clean_asset(folder/name)
     print(slug,stats)
