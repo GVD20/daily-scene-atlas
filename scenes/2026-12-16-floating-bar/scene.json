@@ -246,5 +246,15 @@
       ]
     ]
   },
-  "panorama": "sky.jpg"
+  "panorama": "sky.jpg",
+  "videos": [
+    {
+      "file": "short-film.mp4",
+      "poster": "main.webp",
+      "label": "《末班信号》短片",
+      "description": "12 秒的独立 Cycles 短片。上方的 3D 展厅仍可自由观看。",
+      "width": 1280,
+      "height": 720
+    }
+  ]
 }
