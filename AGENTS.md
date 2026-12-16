@@ -7,7 +7,7 @@
 - `index.html`、`style.css`：满屏漫游、照片纸片、场记、彩色 / AO 静帧、许可信息；`gallery.js` 和 `gallery.css` 渲染独立的作品墙。
 - `app.js`：加载索引、场记和对话框。`viewer.js`：Three.js、循环路径、手势、键盘和降级。`lighting.js`：默认 glTF/PBR 路径及作品专用光照；不同作品不复用专用光束或大气。
 - `vendor/`：已打包的本地引擎及上游 MIT 许可，日常无需更新。没有 CDN 或运行时 npm 依赖。
-- `scenes/index.json`：按创建日期从新到旧排列的目录名数组；根页面展示作品墙，只有进入某个固定链接才请求 Three.js、模型、天空和参考照片。`?scene=YYYY-MM-DD-slug` 是永久链接，旧目录、旧编号不改名、不复用。日更一日一条，唯一例外是 2026-12-15 启动时补登的首期万神殿与初试云海观测站，作品号表示公开登记顺序，不改原创建时间。路径全部使用相对 URL，以兼容 GitHub Pages 仓库子路径。
+- `scenes/index.json`：按创建日期从新到旧排列的目录名数组；根页面展示作品墙，只有进入某个固定链接才请求 Three.js、模型、天空和参考照片。`?scene=YYYY-MM-DD-slug` 是永久链接，旧目录、旧编号不改名、不复用。日更一日一条，唯一例外是 2026-12-15 启动时补登的首期万神殿与初试云海观测站，作品号表示公开登记顺序，不改原创建时间。2026-12-16 额外接到《末班信号》的单独委托，标记为 special，与原日更共享日期，不代表增加每日配额或日程。路径全部使用相对 URL，以兼容 GitHub Pages 仓库子路径。
 - `scenes/YYYY-MM-DD-slug/`：本期唯一公开资产目录，含 `scene.json`、`scene.glb`、彩色与独立 AO 白模静帧、可选细节图、天空全景和授权缩图。工程、临时烘焙图、原始下载、日志和工作笔记置于仓库外。
 - `tools/validate.py`：Python 标准库检查并可登记一期。`tools/bake-static.py`：普通静态场景的 Cycles 转移起点。`tools/bake-pantheon.py`：针对首期原始工程的高保真分组转移。`tools/engine.js`：引擎构建入口。
 
@@ -74,6 +74,21 @@ OPENBLAS_NUM_THREADS=1 blender -b "$SOURCE" --disable-autoexec -t 2 --python-exi
 - 从作者正交机位过渡为透视，采样 FPV 后原路倒飞，回到完全相同的正交构图。可用 `transitionSeconds`、`holdSeconds` 定节奏，`approachOffset:[x,y,z]` 在中段平顺偏移飞入轨迹以避开屋顶。回转使用短缓入缓出，车流／灯光始终按正向时间前进。每轮检查飞入、正式路径、倒飞都没有穿墙、越出制作区域或露底。用户单击后进入操控，远景沿原来的限制扇区环绕，贴近街区时锁定位置环顾、捏合或滚轮调整视野。
 - `traffic.loops` 定义真实道路：`{points:[[x,y,z],...],closed,speed,cars:[{offset,color,length?,width?}]}`；点位是车体基线，车速 m/s，`offset` 为沿路初始米数，开放路径车在端点淡入淡出。限制路段和车辆数量、方向顺畅，现场检查不要飞出路面。 `lights:[{position,color,intensity,distance,phase?,frequency?}]` 是少量近景动态贡献，只对有贡献的局部灯和车灯着色；静态主体不重复开一批实时阴影灯。粗糙度/反射强度可通过 glTF extras `atlasRoughness`/`atlasGloss` 标注；可选反射探针必须来源于场景本身并在清单登记。
 - 运动模糊通过当前深度及上一曝光时刻的相机矩阵计算，不用屏幕残影累积、缓存视频或二次重绘整城。窄屏限制像素、灯数和模糊采样，慢速或软件 WebGL 关闭昂贵后期。默认减弱动态时从正交静态机位打开；离屏、文档隐藏或暂停（未操控）停动画。测试手机、鼠标、滚动透传、手动退出、暂停／重置、减弱动态、WebGL 丢失和无 WebGL 回退。 `node tools/test-cinema.mjs` 检查投影与往返路径，不能代替真实浏览器和 GPU 检查。
+
+**漂浮酒吧《末班信号》**：原创场景的暮色工程作为网页烘焙源。发布目录只放本期完成静帧、选择的生成概念裁片、可漫游网格和获准的最终影片；不放各轮初稿、原工程、中间图或私有输入。最终作品影片与图片可发布，影片放在独立作品详情区，不把视频伪装成可操作三维。
+
+```sh
+blender -b "$SOURCE" --disable-autoexec -t 2 --python-exit-code 42 \
+  -P tools/bake-floating-bar.py -- "$WORK" --size 1536 --samples 10 --threads 2
+"$DEPS/node_modules/.bin/gltf-transform" meshopt "$WORK/scene.glb" "$WORK/web.glb" \
+  --quantization-volume mesh --quantize-position 16 --quantize-texcoord 15
+blender -b "$SOURCE" --disable-autoexec -t 2 --python-exit-code 42 \
+  -P tools/check-floating-camera.py -- "$SCENE_MANIFEST"
+```
+
+- 分区用 Cycles Combined 在原工程材质和灯光下烘焙颜色、直射、三次漫反弹与发光。透明窗和玻璃器皿的厚度、液面、部分薄雾细节独立导出，排除容积交界面。浏览器按材质 IOR 和色彩近似 Fresnel；硬件 WebGL 以低分辨率镜像当前三维模型呈现水上倒影，低端软件渲染保留实时海浪与天光，不跑二次场景通道。水面不是 Cycles 逐帧动画，也不是照片投影。
+- `lighting:"floating-bar"` 读取明确的 `sea` 颜色与太阳向量。外景使用限角主体环绕，`inside` 是眼高、有限角度且位置锁定的一份普通 `camera` 配置。门形按钮在同一模型内切换；视角按钮不激活 3D 手势。验收外景自动回环、室内各个预设视线、两视角原生滚动/短触碰、手机窄屏、减弱动态和无 WebGL 的静帧。
+- 可选 `videos` 每条写 `file,poster,label,description,width,height`。优先 H.264/MP4（有单独授权才公开发布）和 Fast Start，贴做好的本期海报。保持 `controls`、`playsinline`、`preload="none"`，不能自动播放或从画廊首页请求影片。单一影片低于 64 MB、总影片低于 112 MB；独立于场景静态资产预算。首发不以影片是否完成为前提。
 
 **仅更新引擎时**：Node 24，外部构建目录内固定版本，检查并同步 MIT 声明。
 
