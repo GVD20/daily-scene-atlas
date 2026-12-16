@@ -292,7 +292,6 @@ export async function start(item,dir,showHelp){
   $('step-back').onclick=()=>{if(controlling){pause(true);move(0,-.7*policy.speed,0)}};
   stage.addEventListener('atlas:release-control',()=>setControl(false));
   document.addEventListener('fullscreenchange',()=>setControl(false));
-  $('more').addEventListener('click',()=>setControl(false));
   stage.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse'&&!mouse)setControl(false)});
   stage.addEventListener('focusout',e=>{
     if(controlling&&e.relatedTarget&&!stage.contains(e.relatedTarget))setControl(false);

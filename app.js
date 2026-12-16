@@ -1,125 +1,213 @@
 const $=id=>document.getElementById(id);
-const set=(id,value)=>$(id).textContent=value;
-const tag=(name,text,cls)=>{
-  const el=document.createElement(name);
-  if(text)el.textContent=text;
-  if(cls)el.className=cls;
-  return el;
+const tag=(type,text,cls)=>{const el=document.createElement(type);if(text)el.textContent=text;if(cls)el.className=cls;return el};
+const set=(id,value)=>{$(id).textContent=value};
+const icon=id=>{
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'),use=document.createElementNS('http://www.w3.org/2000/svg','use');
+  svg.setAttribute('aria-hidden','true');use.setAttribute('href','#'+id);svg.append(use);return svg;
 };
-const link=(text,url)=>Object.assign(tag('a',text),{href:url,target:'_blank',rel:'noopener noreferrer'});
-const dialog=$('dialog'), content=$('content');
-function show(...nodes){
-  content.replaceChildren(...nodes);
-  dialog.showModal();
+const link=(text,url,glyph='arrow-3d')=>{
+  const a=Object.assign(tag('a',text,'text-link'),{href:url,target:'_blank',rel:'noopener noreferrer'});
+  a.append(icon(glyph));return a;
+};
+const get=async path=>{const res=await fetch(path,{cache:'no-cache'});if(!res.ok)throw new Error('Missing: '+path);return res.json()};
+const pad=i=>String(i).padStart(2,'0');
+const dialog=$('dialog'), content=$('content'),albums=new Map(),mediaPlayers=[];
+let active=null,origin=null,storedScroll=0,lightSwipe=null;
+function showDialog(trigger){
+  if(dialog.open)return;
+  origin=trigger||document.activeElement;storedScroll=scrollY;
+  $('stage').dispatchEvent(new Event('atlas:release-control'));
+  for(const v of mediaPlayers)v.pause();
+  dialog.showModal();$('dismiss').focus({preventScroll:true});
 }
-$('dismiss').onclick=()=>dialog.close();
-dialog.onclick=e=>{if(e.target===dialog)dialog.close()};
-const get=async path=>{
-  const res=await fetch(path,{cache:'no-cache'});
-  if(!res.ok)throw new Error('Missing: '+path);
-  return res.json();
-};
-async function mount(){
-  const slugs=await get('scenes/index.json');
-  const requested=new URLSearchParams(location.search).get('scene');
-  if(!slugs.includes(requested)){
-    const {gallery}=await import('./gallery.js');
-    await gallery(slugs,get,!!requested);
-    return;
+function closeDialog(navigate=true){
+  if(!dialog.open)return;
+  dialog.close();
+  if(navigate&&history.state?.atlasOverlay)history.back();
+}
+$('dismiss').onclick=()=>closeDialog();
+dialog.addEventListener('cancel',e=>{e.preventDefault();closeDialog()});
+dialog.addEventListener('click',e=>{if(e.target===dialog&&!dialog.classList.contains('lightbox'))closeDialog()});
+dialog.addEventListener('close',()=>{
+  active=null;lightSwipe=null;
+  const trigger=origin,y=storedScroll;origin=null;
+  if(trigger?.isConnected)requestAnimationFrame(()=>{if(!dialog.open){scrollTo(0,y);trigger.focus({preventScroll:true})}});
+});
+window.addEventListener('popstate',e=>{
+  const saved=e.state?.atlasOverlay;
+  if(saved&&albums.has(saved.group))openPhoto(saved.group,saved.index,null,false);
+  else closeDialog(false);
+});
+function credit(ref){
+  const copy=tag('p',null,'credit-note');
+  const open=(text,href)=>Object.assign(tag('a',text),{href,target:'_blank',rel:'noopener noreferrer'});
+  copy.append(ref.creator,' · ',ref.licenseURL?open(ref.license,ref.licenseURL):ref.license);
+  if(ref.source)copy.append(' · ',open(ref.title,ref.source));
+  copy.append(tag('small',ref.changes));return copy;
+}
+function image(url,alt,shape,lazy=true){
+  const im=tag('img');im.alt=alt;im.draggable=false;im.decoding='async';if(lazy)im.loading='lazy';
+  if(shape.width&&shape.height){im.width=shape.width;im.height=shape.height}
+  im.src=url;return im;
+}
+function openPhoto(group,index,trigger,historyEnabled=true){
+  const album=albums.get(group);
+  index=Math.max(0,Math.min(album.entries.length-1,index));
+  const entry=album.entries[index],dir=album.dir,initial=!dialog.open;
+  active={group,index};dialog.classList.add('lightbox');
+  $('lightnav').hidden=album.entries.length<2;
+  set('dialogTitle',entry.label||entry.name);set('imagePosition',pad(index+1)+' / '+pad(album.entries.length));
+  const photo=tag('figure',null,'light-photo'),meta=tag('div',null,'light-meta');
+  photo.append(image(dir+entry.file,entry.alt||entry.name,entry,false));
+  meta.append(entry.creator?credit(entry):tag('span',entry.alt||entry.label),link('查看原图',dir+entry.file));
+  content.replaceChildren(photo,meta);
+  $('previousImage').disabled=index===0;$('nextImage').disabled=index===album.entries.length-1;
+  if(!initial&&document.activeElement?.disabled)$('dismiss').focus({preventScroll:true});
+  if(historyEnabled){
+    const state={...history.state,atlasOverlay:{group,index}};
+    if(initial)history.pushState(state,'',location.href);else history.replaceState(state,'',location.href);
   }
-  const slug=requested;
-  $('exhibit').hidden=false;
-  const dir='scenes/'+slug+'/';
-  const item=await get(dir+'scene.json');
-  const image=(file,alt)=>Object.assign(tag('img'),{src:dir+file,alt});
-  const date=item.created.slice(0,10).replaceAll('-','.');
-  document.title=item.name+' · '+item.title+' — Daily Scene Atlas';
+  showDialog(trigger);
+}
+function turn(step){
+  if(!active)return;
+  const {group,index}=active,next=index+step;
+  if(next>=0&&next<albums.get(group).entries.length)openPhoto(group,next);
+}
+$('previousImage').onclick=()=>turn(-1);$('nextImage').onclick=()=>turn(1);
+dialog.addEventListener('keydown',e=>{
+  if(active&&!e.altKey&&!e.metaKey&&!e.ctrlKey&&['ArrowLeft','ArrowRight'].includes(e.key)){
+    e.preventDefault();turn(e.key==='ArrowLeft'?-1:1);
+  }
+});
+dialog.addEventListener('pointerdown',e=>{
+  if(e.pointerType==='touch'&&e.isPrimary&&e.target.closest('.light-photo'))lightSwipe={x:e.clientX,y:e.clientY,id:e.pointerId};
+  if(!e.isPrimary)lightSwipe=null;
+});
+dialog.addEventListener('pointercancel',()=>{lightSwipe=null});
+dialog.addEventListener('pointerup',e=>{
+  if(e.pointerId!==lightSwipe?.id)return;
+  const x=e.clientX-lightSwipe.x,y=e.clientY-lightSwipe.y;lightSwipe=null;
+  if(Math.abs(x)>48&&Math.abs(x)>2*Math.abs(y))turn(x>0?-1:1);
+});
+function showHelp([heading,desktop,touch]){
+  active=null;dialog.classList.remove('lightbox');$('lightnav').hidden=true;
+  set('dialogTitle',heading);
+  content.replaceChildren(tag('p',desktop),tag('p',touch),tag('p','按 Esc 或点退出操控即可继续滚动页面。'));
+  showDialog($('tips'));
+}
+function mountAlbum(group,entries,dir,container){
+  albums.set(group,{entries,dir});
+  for(const [i,tile] of entries.entries()){
+    const figure=tag('figure',null,'media-tile'),btn=tag('button',null,'media-zoom');
+    btn.type='button';btn.setAttribute('aria-label','放大'+(tile.label||tile.name));
+    const zoom=tag('span',null,'zoom-mark');zoom.append(icon('plus'));zoom.setAttribute('aria-hidden','true');
+    btn.append(image(dir+(tile.preview||tile.file),tile.alt||tile.name,tile),zoom);btn.onclick=()=>openPhoto(group,i,btn);
+    const caption=tag('figcaption');caption.append(tag('b',tile.label||tile.name));
+    caption.append(tile.creator?credit(tile):tag('span',pad(i+1),'catalogue'));
+    figure.append(btn,caption);container.append(figure);
+  }
+}
+function chapter(id,enable){
+  $(id).hidden=!enable;$('chapters').querySelector('a[href="#'+id+'"]').hidden=!enable;
+}
+function mountFilms(videos,dir){
+  chapter('films',videos.length>0);
+  if(!videos.length)return;
+  const visibility=new IntersectionObserver(entries=>{for(const e of entries)if(!e.isIntersecting)e.target.pause()});
+  for(const v of videos){
+    const figure=tag('figure'),frame=tag('div',null,'video-frame'),video=tag('video');
+    if(v.height>v.width)frame.dataset.portrait='';
+    video.preload='none';video.playsInline=true;video.poster=dir+v.poster;
+    video.width=v.width;video.height=v.height;video.style.aspectRatio=v.width+'/'+v.height;
+    video.setAttribute('aria-label',v.label);
+    const play=tag('button',null,'film-start');play.type='button';
+    play.setAttribute('aria-label','播放'+v.label);
+    const disc=tag('span',null,'film-disc');disc.append(icon('play'));play.append(disc);
+    play.onclick=()=>{
+      video.src=dir+v.file;video.controls=true;play.hidden=true;
+      video.tabIndex=0;video.focus({preventScroll:true});video.play().catch(()=>{});
+    };
+    video.addEventListener('play',()=>{for(const other of mediaPlayers)if(other!==video)other.pause()});
+    const caption=tag('figcaption',null,'film-copy'),copy=tag('div'),captionNote=tag('p',v.description);
+    video.addEventListener('error',()=>{captionNote.textContent='无法播放，可直接打开 MP4。'});
+    mediaPlayers.push(video);visibility.observe(video);
+    copy.append(tag('h3',v.label),captionNote);caption.append(copy,link('打开 MP4',dir+v.file));
+    frame.append(video,play);figure.append(frame,caption);$('players').append(figure);
+  }
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)for(const v of mediaPlayers)v.pause()});
+}
+const dateLabel=item=>item.created.slice(0,10).replaceAll('-','.');
+function mountStage(item,dir){
+  const stage=$('stage'),world=$('world');
+  const kind=item.camera.controls?.mode??'map';
+  set('cameraLabel',item.cinema?'自动飞行 · 可切换视角':({walk:'步行探索',orbit:'环绕观赏',look:'定点观赏',map:'地图式探索'}[kind])+(item.inside?' · 可进入室内':''));
+  stage.dataset.tour=item.cinema?'film':'guided';
+  stage.style.setProperty('--stage-focus',item.stageFocus||item.galleryFocus||'50% 50%');
   $('cover').src=dir+item.poster;
-  $('cover').alt=item.name+' · Blender 彩色渲染';
-  const day=tag('time',date);day.dateTime=item.created;$('date').replaceChildren(day);
-  set('created','创建于 '+date+'  '+item.created.slice(11,16)+'  (UTC+8)');
-  for(const k of ['title','location','name','subtitle','note'])set(k,item[k]);
-  set('description',item.text);
-  if(item.reading)$('reading').append(link(item.reading.text+' ↗',item.reading.url));
-  $('sources').hidden=!item.references.length;
-  for(const [i,ref] of item.references.entries()){
-    const credit=()=>{
-      const node=tag('div',null,'info');
-      node.append(tag('b',ref.name),ref.creator+' · ');
-      if(ref.source)node.append(link(ref.title+' ↗',ref.source));
-      if(ref.licenseURL)node.append(' · ',link(ref.license,ref.licenseURL));
-      else node.append(ref.license);
-      node.append(tag('small',ref.changes));
-      return node;
-    };
-    const photo=()=>{
-      const btn=tag('button');
-      btn.setAttribute('aria-label','查看参考：'+ref.name+' · '+ref.creator+' · '+ref.license);
-      btn.append(image(ref.file,ref.name));
-      btn.onclick=()=>show(image(ref.file,ref.title),credit());
-      return btn;
-    };
-    if(i<2){
-      const snap=photo();snap.className='scrap';$('scraps').append(snap);
-    }
-    const row=tag('div',null,'credit');row.append(photo(),credit());$('credits').append(row);
-  }
-  if(item.stills.length>4)$('prints').classList.add('extended');
-  for(const [i,still] of item.stills.entries()){
-    const tab=tag('button',still.label);
-    tab.title=still.alt;
-    tab.onclick=()=>{
-      $('print').src=dir+still.file;$('print').alt=still.alt;
-      $('printView').onclick=()=>show(image(still.file,still.alt),tag('p',still.alt),link('打开原图 ↗',dir+still.file));
-      for(const btn of $('tabs').children)btn.setAttribute('aria-pressed',String(btn===tab));
-    };
-    $('tabs').append(tab);
-    if(!i)tab.click();
-  }
-  if(item.videos?.length){
-    $('films').hidden=false;
-    for(const v of item.videos){
-      const figure=tag('figure'),video=tag('video'),caption=tag('figcaption');
-      video.controls=true;video.preload='none';video.playsInline=true;
-      video.poster=dir+v.poster;video.width=v.width;video.height=v.height;
-      video.setAttribute('aria-label',v.label);video.src=dir+v.file;
-      video.append(link('打开影片 ↗',dir+v.file));
-      const copy=tag('div');
-      copy.append(tag('b',v.label),tag('p',v.description));
-      caption.append(copy,link('打开影片 ↗',dir+v.file));
-      figure.append(video,caption);$('players').append(figure);
+  $('cover').alt=item.stills.find(s=>s.file===item.poster)?.alt??item.name+' · Blender 渲染';
+  let started=false;
+  async function start(){
+    if(started)return;started=true;set('status','正在载入场景…');
+    try{const viewer=await import('./viewer.js');await viewer.start(item,dir,showHelp);world.tabIndex=0}
+    catch(e){
+      console.warn('Atlas 3D fallback:',e);set('status','3D 不可用 · 静帧预览');
+      $('controls').hidden=true;$('status').hidden=false;stage.classList.remove('ready','controlling');world.tabIndex=-1;
     }
   }
-  const stage=$('stage');
+  const observe=new IntersectionObserver(([e])=>{if(e.isIntersecting){observe.disconnect();start()}},{rootMargin:'100px 0px'});
+  observe.observe(stage);
   function fullscreenState(){
-    const full=!!document.fullscreenElement||stage.classList.contains('immersive');
+    const full=document.fullscreenElement===stage||stage.classList.contains('immersive');
     $('full').querySelector('use').setAttribute('href',full?'#exit':'#expand');
     $('full').setAttribute('aria-label',$('full').title=full?'退出全屏':'全屏');
   }
   $('full').onclick=async()=>{
     stage.dispatchEvent(new Event('atlas:release-control'));
-    if(document.fullscreenElement)await document.exitFullscreen();
+    if(document.fullscreenElement===stage)await document.exitFullscreen();
     else if(stage.classList.contains('immersive'))stage.classList.remove('immersive');
-    else {
-      try{await stage.requestFullscreen()}
-      catch{stage.classList.add('immersive')}
-    }
+    else {try{await stage.requestFullscreen()}catch{stage.classList.add('immersive')}}
     fullscreenState();
   };
   document.addEventListener('fullscreenchange',fullscreenState);
-  window.addEventListener('keydown',e=>{if(e.key==='Escape'){stage.classList.remove('immersive');fullscreenState()}});
-  const {start}=await import('./viewer.js');
-  await start(item,dir,([heading,desktop,touch])=>show(tag('h2',heading),tag('p',desktop),tag('p',touch)));
+  window.addEventListener('keydown',e=>{
+    if(e.key==='Escape'&&!dialog.open&&stage.classList.contains('immersive')){
+      stage.classList.remove('immersive');fullscreenState();$('full').focus({preventScroll:true});
+    }
+  });
 }
-mount().catch(error=>{
-  console.error(error);
-  set('status',$('cover').src?'3D 不可用 · 静帧预览':'加载失败，请刷新重试');
-  $('controls').hidden=true;
-  $('stage').classList.remove('ready');
-  $('world').style.touchAction='auto';
-  if(!$('gallery').hidden||$('exhibit').hidden){
-    $('gallery').hidden=false;
-    const error=document.createElement('p');error.textContent='图集暂时无法载入，请刷新重试。';
-    $('wall').append(error);
+async function mount(){
+  const slugs=await get('scenes/index.json'),requested=new URLSearchParams(location.search).get('scene');
+  if(!slugs.includes(requested)){const {gallery}=await import('./gallery.js');await gallery(slugs,get,!!requested);return}
+  const dir='scenes/'+requested+'/',item=await get(dir+'scene.json');
+  document.title=item.name+' · '+item.title+' — Daily Scene Atlas';
+  $('exhibit').hidden=false;$('viewIndex').hidden=true;$('backGallery').hidden=false;
+  set('issue','场景 '+pad(item.number));set('title',item.title);set('name',item.name);set('location',item.location);
+  set('description',item.text);set('note',item.note);set('subtitle',item.subtitle);
+  const day=tag('time',dateLabel(item));day.dateTime=item.created;$('date').replaceChildren(day);
+  set('created','创建于 '+dateLabel(item)+' '+item.created.slice(11,16)+' (UTC+8)');$('created').dateTime=item.created;
+  if(item.reading){$('reading').hidden=false;$('reading').append(link(item.reading.text,item.reading.url))}
+  mountFilms(item.videos??[],dir);mountAlbum('images',item.stills,dir,$('prints'));set('imageCount',item.stills.length+' 幅');
+  const posters=item.posters??[];
+  chapter('posters',posters.length>0);
+  if(posters.length)mountAlbum('posters',posters,dir,$('postermats'));
+  if(item.posterPDF)$('posterLinks').append(link('打开双页 PDF',dir+item.posterPDF,'download'));
+  chapter('sources',item.references.length>0);
+  if(item.references.length)mountAlbum('sources',item.references,dir,$('credits'));
+  mountStage(item,dir);
+  if(slugs.length>1){
+    const next=slugs[(slugs.indexOf(requested)+1)%slugs.length];
+    get('scenes/'+next+'/scene.json').then(s=>{
+      $('adjacent').hidden=false;$('next-exhibit').href='?scene='+encodeURIComponent(next);
+      $('next-exhibit').append(tag('span','下一件'),tag('b',s.name),icon('right'));
+    }).catch(()=>{});
   }
+  if(/^#(?:theatre|notes|films|images|posters|sources)$/.test(location.hash)){
+    const target=$(location.hash.slice(1));
+    if(!target.hidden)requestAnimationFrame(()=>target.scrollIntoView());
+  }
+}
+mount().catch(e=>{
+  console.warn('Atlas failed to load:',e);$('gallery').hidden=false;
+  const err=tag('p','图集暂时无法载入，请刷新重试。','not-found');err.setAttribute('role','status');$('works').append(err);
 });

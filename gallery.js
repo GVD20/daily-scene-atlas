@@ -61,47 +61,38 @@ function installWipes(){
   };
 }
 export async function gallery(slugs,get,missing=false){
-  const gallery=document.getElementById('gallery'), wall=document.getElementById('wall');
+  const gallery=document.getElementById('gallery'),wall=document.getElementById('wall');
   gallery.hidden=false;
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content','#f5f1e8');
   if(missing){
     const error=node('p','not-found','没有找到这个场景。可以从下面选择作品。');
-    error.setAttribute('role','status');
-    document.getElementById('works').prepend(error);
+    error.setAttribute('role','status');document.getElementById('works').prepend(error);
   }
   const wipes=installWipes();
-  document.getElementById('count').textContent=slugs.length+' 个场景';
-  const more=node('button','work-more','更多作品');
-  more.hidden=true;
-  wall.after(more);
+  document.getElementById('count').textContent='共 '+slugs.length+' 件';
+  const more=node('button','work-more','更多作品');more.type='button';more.hidden=true;wall.after(more);
   let shown=0;
   function reveal(){
     const offset=shown;
     for(const [j,slug] of slugs.slice(offset,offset+12).entries()){
-      const item=node('article','work');
+      const i=j+offset,item=node('article','work'+(i===0?' work-first':''));
       const link=node('a','work-link'),cover=node('div','work-cover');
-      link.href='?scene='+encodeURIComponent(slug);
+      link.href='?scene='+encodeURIComponent(slug);cover.setAttribute('aria-hidden','true');
       link.append(cover);item.append(link);wall.append(item);
       const dir='scenes/'+slug+'/';
       get(dir+'scene.json').then(s=>{
-        const color=node('img','cover-color');
-        color.alt=s.stills.find(x=>x.file===s.poster)?.alt??s.name;
-        color.draggable=false;color.decoding='async';
-        if(j+offset>2)color.loading='lazy';
-        cover.style.setProperty('--card-focus',s.galleryFocus||'50% 46%');
-        cover.append(color);wipes(cover,color,dir,s.galleryAO);
-        color.src=dir+s.poster;
-        const jump=document.createElementNS('http://www.w3.org/2000/svg','svg');
-        const use=document.createElementNS('http://www.w3.org/2000/svg','use');
-        use.setAttribute('href','#arrow-3d');jump.append(use);
-        jump.setAttribute('aria-hidden','true');
-        const verb=node('span','work-verb');verb.append(jump);cover.append(verb);
-        const label=node('div','work-label');
-        const title=node('div','work-title');
-        title.append(node('h3',null,s.name),node('span',null,s.subtitle===s.name?s.title:s.subtitle+' · '+s.title));
-        const date=node('time',null,s.created.slice(0,10).replaceAll('-','.'));
-        date.dateTime=s.created;
-        label.append(title,date);link.append(label);
+        const color=node('img','cover-color');color.alt='';color.draggable=false;color.decoding='async';
+        if(i>0)color.loading='lazy';else color.fetchPriority='high';
+        cover.style.setProperty('--card-focus',s.galleryFocus||'50% 50%');
+        if(s.galleryRatio)cover.style.setProperty('--card-ratio',s.galleryRatio);
+        cover.append(color);wipes(cover,color,dir,s.galleryAO);color.src=dir+s.poster;
+        const icon=document.createElementNS('http://www.w3.org/2000/svg','svg'),use=document.createElementNS('http://www.w3.org/2000/svg','use');
+        use.setAttribute('href','#arrow-3d');icon.append(use);const verb=node('span','work-verb');verb.append(icon);cover.append(verb);
+        const label=node('div','work-label'),title=node('div','work-title'),english=node('span','work-subtitle',s.title);
+        english.lang='en';title.append(node('h3',null,s.name),english);
+        const date=node('time',null,'№ '+String(s.number).padStart(2,'0')+' / '+s.created.slice(5,10).replace('-','.'));
+        date.dateTime=s.created;label.append(title,date);
+        if(i===0)label.append(node('p','work-intro',s.subtitle));
+        link.append(label);
       }).catch(()=>{cover.remove();link.append(node('p','not-found',slug+' · 暂时无法载入'))});
     }
     shown=Math.min(slugs.length,shown+12);more.hidden=shown>=slugs.length;
