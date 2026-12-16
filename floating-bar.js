@@ -4,12 +4,18 @@ import * as T from './vendor/engine.js';
 // a moving ocean with Fresnel, and inexpensive optics over the authored meshes.
 const air=`
 uniform vec3 topTint,horizonTint,rimTint,sun;
+uniform sampler2D skyMap;
 vec3 atmosphere(vec3 r){
+  #ifdef ATLAS_FLOAT_SKY
+   vec2 uv=vec2(atan(r.z,r.x)*.159154943+.5,asin(clamp(r.y,-1.,1.))*.318309886+.5);
+   return texture2D(skyMap,uv).rgb;
+  #else
    float y=max(0.,r.y);
    float warmth=pow(max(0.,dot(normalize(vec3(r.x,.05,r.z)),sun)),4.);
    vec3 c=mix(horizonTint,topTint,smoothstep(0.,.66,y))+rimTint*.30*warmth*exp(-6.*y);
    float band=sin(67.*r.y+5.*r.x+3.2*r.z)*sin(21.*r.y-2.8*r.z)*.5+.5;
    return c+horizonTint*(band-.51)*.09*exp(-32.*(y-.105)*(y-.105));
+  #endif
 }`;
 const surface=`
 uniform float time;
@@ -31,13 +37,21 @@ const worldVertex=`
   }
 `;
 
-export function setupFloatingBar(scene,model,renderer,config,{mobile,software}){
+export async function setupFloatingBar(scene,model,renderer,config,{mobile,software}){
+  let panorama=null;
+  if(config.panorama){
+    try{
+      panorama=await new T.TextureLoader().loadAsync(config.panoramaURL);
+      panorama.colorSpace=T.SRGBColorSpace;
+    }catch{console.warn('Optional bar sky unavailable; using dusk fallback.')}
+  }
+  const skyCode=panorama?{ATLAS_FLOAT_SKY:1}:{};
   const sea=config.sea,clock={value:0},color=hex=>({value:new T.Color(hex)});
   const colors={topTint:color(sea.skyTop),horizonTint:color(sea.skyHorizon),
-    rimTint:color(sea.horizonGlow),sun:{value:new T.Vector3(...sea.sun).normalize()}};
+    rimTint:color(sea.horizonGlow),sun:{value:new T.Vector3(...sea.sun).normalize()},skyMap:{value:panorama}};
   scene.background=new T.Color(sea.skyHorizon);
   const sky=new T.Mesh(new T.SphereGeometry(220,24,12),new T.ShaderMaterial({
-    uniforms:colors,side:T.BackSide,depthTest:false,depthWrite:false,
+    uniforms:colors,defines:skyCode,side:T.BackSide,depthTest:false,depthWrite:false,
     vertexShader:`varying vec3 ray;
       void main(){ray=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
     fragmentShader:air+`varying vec3 ray;
@@ -58,7 +72,7 @@ export function setupFloatingBar(scene,model,renderer,config,{mobile,software}){
   const water=new T.Mesh(new T.PlaneGeometry(392,392),new T.ShaderMaterial({
     uniforms:{...colors,time:clock,baseWater:color(sea.water),reflectionVP:{value:vp},
       reflected:{value:mirror?.texture??null},mirrorStrength:strength},
-    defines:mirror?{ATLAS_REFLECTION:1}:{},vertexShader:worldVertex,
+    defines:mirror?{...skyCode,ATLAS_REFLECTION:1}:skyCode,vertexShader:worldVertex,
     fragmentShader:air+surface+`
       varying vec3 p;
       uniform vec3 baseWater;
@@ -102,7 +116,7 @@ export function setupFloatingBar(scene,model,renderer,config,{mobile,software}){
     const coat={spirit:.22,ice:.19,contact:.14,dew:.17}[optics]??.045;
     o.material=new T.ShaderMaterial({
       uniforms:{...colors,tint:{value:new T.Vector3(...rgb)},eta:{value:eta},coat:{value:coat}},
-      transparent:true,...(optics==='pane'?{side:T.DoubleSide}:{}),depthWrite:false,vertexShader:worldVertex,
+      defines:skyCode,transparent:true,...(optics==='pane'?{side:T.DoubleSide}:{}),depthWrite:false,vertexShader:worldVertex,
       fragmentShader:air+`
         varying vec3 p;
         uniform vec3 tint;

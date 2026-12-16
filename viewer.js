@@ -237,7 +237,7 @@ export async function start(item,dir,showHelp){
   if(detail)model.add(detail.scene);
   $('status').textContent='准备场景…';
   const dynamic=film?await osakaLive.setupOsakaLive(scene,model,item,data,dir,{mobile,software}):null;
-  const water=bar?await import('./floating-bar.js').then(m=>m.setupFloatingBar(scene,model,renderer,item,{mobile,software})):null;
+  const water=bar?await import('./floating-bar.js').then(m=>m.setupFloatingBar(scene,model,renderer,{...item,panoramaURL:item.panorama?dir+item.panorama:null},{mobile,software})):null;
   if(!film&&!bar)await applyLighting(scene,model,item,software,dir,renderer);
   scene.add(model);
   if(dynamic)stage.dataset.traffic=String(dynamic.carCount);
