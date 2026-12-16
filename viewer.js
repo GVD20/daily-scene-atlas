@@ -1,20 +1,28 @@
 import * as T from './vendor/engine.js';
 import { applyLighting } from './lighting.js';
-import { cameraPolicy,clamp,grabOrbit } from './camera-policy.js';
+import { cameraPolicy,clamp,grabOrbit,orbitPinch } from './camera-policy.js';
+import { angleDelta,wheelPixels,Glide,WheelDose } from './gesture-motion.js';
 
 export async function start(item,dir,showHelp){
   const $=id=>document.getElementById(id), stage=$('stage'),canvas=$('world'),release=$('release3d');
-  let controlling=false,tap=null;
-  const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'});
+  const modal=$('dialog'),mobile=matchMedia('(pointer:coarse)').matches||Math.min(screen.width,screen.height)<580;
+  let controlling=false,tap=null,booted=false,suspended=false,frame=0,last=0;
+  function requestDraw(){
+    if(booted&&!frame&&running&&visible&&!suspended&&!document.hidden&&!modal.open)frame=requestAnimationFrame(tick);
+  }
+  function sleep(){if(frame)cancelAnimationFrame(frame);frame=0;last=0}
+  function invalidate(){changed=true;requestDraw()}
+  const renderer=new T.WebGLRenderer({canvas,antialias:!item.cinema||!mobile,alpha:false,
+    powerPreference:mobile?'default':'high-performance',preserveDrawingBuffer:false});
   // Keep CPU-only WebGL implementations usable without penalising real GPUs.
   const gl=renderer.getContext(),info=gl.getExtension('WEBGL_debug_renderer_info');
   const software=info&&/SwiftShader|llvmpipe|softpipe/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL));
   const bar=item.lighting==='floating-bar';
   if(bar)stage.classList.add('bar-stage');
-  const mobile=matchMedia('(pointer:coarse)').matches||Math.min(screen.width,screen.height)<580;
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(82,1,item.camera.near??.06,item.camera.far??240);
   let cinema,data,osakaLive,film,filmPose,filmTarget,blurCamera,blurPose,blurPass,street=null;
-  let manualCinema=null,aerialIntro=null,environmentTime=0,lowQuality=false;
+  let manualCinema=null,aerialIntro=null,environmentTime=0,lowQuality=false,lensZoom=0;
+  const aerialPosition=new T.Vector3();
   if(item.cinema){
     $('status').textContent='准备飞行路线…';
     const [route,geometry,lighting]=await Promise.all([
@@ -37,7 +45,7 @@ export async function start(item,dir,showHelp){
   let spec,policy,kind,orbitGrab,path,angles,interior=false;
   function rig(next){
     spec=next;policy=cameraPolicy(spec);kind=policy.mode;
-    orbitGrab=kind==='orbit'&&spec.controls?.orbitDrag==='grab';
+    orbitGrab=kind==='orbit'&&spec.controls?.orbitDrag!=='camera';lensZoom=0;
     stage.dataset.camera=kind;
     $('step-controls').hidden=kind!=='walk';
     path=new T.CatmullRomCurve3(spec.keys.map(([x,y,z])=>new T.Vector3(x,y,z)),true,'catmullrom',.42);
@@ -57,7 +65,8 @@ export async function start(item,dir,showHelp){
   const down=new Set(), fingers=new Map();
   const pointer=new T.Vector2(),picker=new T.Raycaster();
   const streetTurn=new T.Quaternion(),streetEuler=new T.Euler(0,0,0,'YXZ');
-  let mouse=null,gesture=null,touchDirty=false;
+  let mouse=null,gesture=null,touchDirty=false,mouseDirty=false,wheelGrip=null,glideGrip=null;
+  const glide=new Glide(),wheelDose=new WheelDose();
   function resize(){
     const w=Math.max(1,stage.clientWidth),h=Math.max(1,stage.clientHeight);
     const budget=film?(software?390000:mobile?830000:1790000)*(lowQuality ? .56 : 1):
@@ -66,16 +75,16 @@ export async function start(item,dir,showHelp){
     renderer.setSize(w,h,false);
     camera.aspect=w/h;
     if(blurCamera)blurCamera.aspect=camera.aspect;
-    camera.fov=w<h?spec.mobileFov:spec.fov;
-    camera.updateProjectionMatrix();
-    changed=true;
+    camera.fov=manualFov();camera.updateProjectionMatrix();invalidate();
   }
   resize();
-  new ResizeObserver(resize).observe(stage);
-  new IntersectionObserver(([entry])=>{
+  const stageSize=new ResizeObserver(resize);stageSize.observe(stage);
+  const stageIntersection=new IntersectionObserver(([entry])=>{
     visible=entry.isIntersecting;
-    if(entry.intersectionRatio<.32&&controlling)setControl(false);
-  },{threshold:[0,.32]}).observe(stage);
+    if(entry.intersectionRatio<.16&&controlling)setControl(false);
+    if(!visible){if(aerialIntro&&!controlling)aerialIntro.active=false;sleep()}else requestDraw();
+  },{threshold:[0,.16]});
+  stageIntersection.observe(stage);
   function showMode(manual=false){
     stage.classList.toggle('manual',manual);
     const mode=paused?manual?help()[0]:'已暂停':film?'自动飞行':'自动漫游';
@@ -85,7 +94,7 @@ export async function start(item,dir,showHelp){
   }
   function pause(manual=false){
     paused=true;transition=null;
-    if(film)changed=true;
+    if(film)invalidate();
     showMode(manual);
   }
   function setControl(next,focusExit=false,keyboard=false){
@@ -104,7 +113,7 @@ export async function start(item,dir,showHelp){
     }else{
       canvas.removeEventListener('wheel',wheel);
       const ids=[...fingers.keys(),mouse?.id].filter(id=>id!==undefined);
-      down.clear();fingers.clear();mouse=null;gesture=null;touchDirty=false;
+      down.clear();fingers.clear();mouse=null;gesture=null;touchDirty=false;mouseDirty=false;stopMotion();
       for(const id of ids)if(canvas.hasPointerCapture(id))canvas.releasePointerCapture(id);
       showMode(false);
       if(focusExit)canvas.focus({preventScroll:true});
@@ -133,10 +142,12 @@ export async function start(item,dir,showHelp){
       transition=!reset&&!reduced.matches&&manualCinema?{
         begin:cinema.copyFilm(cinema.filmPose(),filmPose),time:0
       }:null;
-      manualCinema=null;aerialIntro=null;street=null;
-      paused=false;showMode();changed=true;
+      manualCinema=null;aerialIntro=null;street=null;stopMotion();
+      paused=false;showMode();invalidate();
       return;
     }
+    if(controlling)setControl(false);
+    stopMotion();lensZoom=0;camera.fov=manualFov();camera.updateProjectionMatrix();
     if(reset)phase=0;
     const target=sample(phase);
     const noBarMove=bar&&camera.position.distanceToSquared(target.position)<.00001&&
@@ -146,75 +157,73 @@ export async function start(item,dir,showHelp){
       yaw:target.yaw+Math.atan2(Math.sin(yaw-target.yaw),Math.cos(yaw-target.yaw)),pitch
     };
     else{transition=null;follow(phase)}
-    paused=false;showMode();changed=true;
+    paused=false;showMode();invalidate();
   }
   function pose(next){
-    camera.position.fromArray(next.pos);yaw=next.yaw;pitch=next.pitch;changed=true;
+    camera.position.fromArray(next.pos);
+    if(manualCinema==='aerial')aerialPosition.copy(camera.position);
+    yaw=next.yaw;pitch=next.pitch;invalidate();
   }
-  function manualFov(){return camera.aspect<1?spec.mobileFov:spec.fov}
+  function manualFov(){return clamp((camera.aspect<1?spec.mobileFov:spec.fov)*Math.exp(lensZoom),22,112)}
+  function orbitRange(){return policy.orbitDistance((manualCinema==='aerial'?aerialPosition:camera.position).toArray())}
   function orbitalView(out=filmTarget){
-    camera.rotation.set(pitch,-yaw,0,'YXZ');
-    camera.fov=manualFov();
-    return cinema.cameraFilmPose(camera,policy.orbitDistance(camera.position.toArray()),out);
+    camera.position.copy(aerialPosition);
+    camera.rotation.set(pitch,-yaw,0,'YXZ');camera.fov=manualFov();
+    return cinema.cameraFilmPose(camera,orbitRange(),out);
   }
   function enterCinemaManual(){
     if(manualCinema)return;
     cinema.copyFilm(filmTarget,filmPose);
-    const P=filmTarget.position;
-    const r=policy.orbitDistance(P.toArray());
+    const P=filmTarget.position,r=policy.orbitDistance(P.toArray());
     const aerial=r>=policy.orbitDistance(spec.keys[0])*.73&&P.y>=spec.controls.target[1]+123;
     if(aerial){
       manualCinema='aerial';
       const begin=cinema.copyFilm(cinema.filmPose(),filmPose);
       pose(policy.constrain(P.toArray(),0,0));
-      aerialIntro={begin:begin,end:orbitalView(cinema.filmPose()),time:0};
+      // Freeze the exact live frame on tap. Do not cut lenses on pointer down.
+      aerialIntro={begin,end:cinema.filmPose(),time:0,active:false};
     }else{
       manualCinema='street';
       street={base:cinema.copyFilm(cinema.filmPose(),filmPose),x:0,y:0,zoom:0};
     }
-    changed=true;
+    invalidate();
   }
-  function changeStreet(dx,dy,dz=0,absolute=false){
+  function beginAerialMotion(){
+    if(!aerialIntro)return;
+    if(reduced.matches)aerialIntro.time=.34;else aerialIntro.active=true;
+  }
+  function changeStreet(dx,dy,dz=0){
     const f=1.75/Math.max(1,canvas.clientHeight);
-    street.x=clamp(absolute?dx:street.x+dx*f,-.66,.66);
-    street.y=clamp(absolute?dy:street.y+dy*f,-.48,.52);
-    street.zoom=clamp(absolute?dz:street.zoom+dz,-.65,.43);
-    changed=true;
+    street.x=clamp(street.x+dx*f,-.66,.66);street.y=clamp(street.y+dy*f,-.48,.52);
+    street.zoom=clamp(street.zoom+dz,-.65,.43);invalidate();
   }
   function cameraPose(){
     if(!film){
       camera.rotation.set(pitch,-yaw,0,'YXZ');
-      camera.updateMatrixWorld(true);
-      return;
+      const fov=manualFov();
+      if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix()}
+      camera.updateMatrixWorld(true);return;
     }
     if(street){
       cinema.copyFilm(filmPose,street.base);
-      const p=street;
-      streetTurn.setFromEuler(streetEuler.set(p.y,p.x,0,'YXZ'));
-      filmPose.quaternion.multiply(streetTurn);
-      filmPose.height*=Math.exp(p.zoom);
-    }else if(manualCinema==='aerial'&&!aerialIntro){
-      orbitalView(filmPose);
+      streetTurn.setFromEuler(streetEuler.set(street.y,street.x,0,'YXZ'));
+      filmPose.quaternion.multiply(streetTurn);filmPose.height*=Math.exp(street.zoom);
+    }else if(manualCinema==='aerial'){
+      if(aerialIntro&&aerialIntro.time<.34){
+        const {begin,end,time}=aerialIntro;
+        orbitalView(end);cinema.blendFilm(filmPose,begin,end,cinema.ease(clamp(time/.34,0,1)));
+      }else{aerialIntro=null;orbitalView(filmPose)}
     }
     cinema.setFilmCamera(camera,filmPose);
   }
-  function settleAerial(){
-    if(!aerialIntro)return;
-    // Fast follow-up input is permitted even inside the short entry animation.
-    const end=aerialIntro.end;
-    pose(policy.constrain(end.position.toArray(),0,0));
-    aerialIntro=null;cameraPose();
-  }
-  function bound(){
-    pose(policy.constrain(camera.position.toArray(),yaw,pitch));
-  }
+  function bound(){pose(policy.constrain(camera.position.toArray(),yaw,pitch))}
   function move(side,fwd,rise){
     if(street){changeStreet(-side*8,-rise*8,-fwd*.05);return}
-    settleAerial();
     if(kind==='look')return;
+    beginAerialMotion();
     if(kind==='orbit'){
       const angular=spec.controls?.angularSpeed??.1;
-      pose(policy.orbit(yaw+side*angular,pitch+rise*angular,policy.orbitDistance(camera.position.toArray())-fwd));
+      pose(policy.orbit(yaw+side*angular,pitch+rise*angular,orbitRange()-fwd));
       return;
     }
     camera.position.x+=side*Math.cos(yaw)+fwd*Math.sin(yaw);
@@ -228,7 +237,7 @@ export async function start(item,dir,showHelp){
     else{ yaw=fromYaw-dx*f;pitch=fromPitch+dy*f;bound() }
   }
   follow(0);if(reduced.matches)pause();else showMode();
-  reduced.addEventListener('change',()=>{if(reduced.matches)pause()});
+  reduced.addEventListener('change',()=>{if(reduced.matches){stopMotion();pause();invalidate()}});
   const loader=new T.GLTFLoader().setMeshoptDecoder(T.MeshoptDecoder);
   const [{scene:model},detail]=await Promise.all([
     loader.loadAsync(dir+item.model,e=>{
@@ -284,7 +293,7 @@ export async function start(item,dir,showHelp){
       button.setAttribute('aria-label',button.title=interior?'返回外景':'室内视角');
       rig(interior?item.inside:item.camera);
       transition=null;phase=0;follow(0);resize();
-      paused=keepPaused||reduced.matches;showMode();changed=true;
+      paused=keepPaused||reduced.matches;showMode();invalidate();
     };
   }
   release.onclick=()=>setControl(false,true);
@@ -296,181 +305,200 @@ export async function start(item,dir,showHelp){
   stage.addEventListener('focusout',e=>{
     if(controlling&&e.relatedTarget&&!stage.contains(e.relatedTarget))setControl(false);
   });
-  document.addEventListener('visibilitychange',()=>{if(document.hidden)setControl(false)});
-  window.addEventListener('pagehide',()=>setControl(false));
+
   $('reset').onclick=()=>{
     if(reduced.matches){
       if(controlling)setControl(false);
-      manualCinema=null;aerialIntro=null;street=null;
-      phase=0;environmentTime=0;follow(0);pause();changed=true;
+      manualCinema=null;aerialIntro=null;street=null;stopMotion();
+      phase=0;environmentTime=0;lensZoom=0;follow(0);pause();invalidate();
     }else resume(true);
   };
   canvas.addEventListener('webglcontextlost',e=>{
-    e.preventDefault();running=false;setControl(false);
-    stage.classList.remove('ready','manual');
-    $('controls').hidden=true;$('status').hidden=false;$('status').textContent='3D 暂停 · 静帧预览';
-    canvas.style.touchAction='auto';
+    e.preventDefault();running=false;setControl(false);sleep();stage.classList.remove('ready','manual');
+    $('controls').hidden=true;$('status').hidden=false;$('status').textContent='3D 暂停 · 静帧预览';canvas.tabIndex=-1;
   });
-  canvas.addEventListener('webglcontextrestored',()=>location.reload());
-  function syncCamera(){cameraPose()}
-  function ndc(x,y){
+  canvas.addEventListener('webglcontextrestored',()=>{
+    running=true;stage.classList.add('ready');$('controls').hidden=false;$('status').hidden=true;canvas.tabIndex=0;invalidate();
+  });
+  const modalActivity=new MutationObserver(()=>{if(modal.open){setControl(false);sleep()}else invalidate()});
+  modalActivity.observe(modal,{attributes:true,attributeFilter:['open']});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden){setControl(false);sleep()}else invalidate()});
+  window.addEventListener('pagehide',e=>{
+    suspended=true;setControl(false);sleep();
+    if(e.persisted)return;
+    running=false;stageSize.disconnect();stageIntersection.disconnect();modalActivity.disconnect();
+    blurPass?.dispose();water?.dispose?.();dynamic?.dispose?.();
+    const resources=new Set();
+    scene.traverse(o=>{
+      if(o.geometry)resources.add(o.geometry);
+      const materials=Array.isArray(o.material)?o.material:[o.material];
+      for(const m of materials)if(m){
+        resources.add(m);
+        for(const v of Object.values(m))if(v?.isTexture)resources.add(v);
+        for(const u of Object.values(m.uniforms??{}))if(u.value?.isTexture)resources.add(u.value);
+      }
+    });
+    if(scene.background?.isTexture)resources.add(scene.background);
+    if(scene.environment?.isTexture)resources.add(scene.environment);
+    for(const resource of resources)resource.dispose();
+    renderer.dispose();
+  });
+  window.addEventListener('pageshow',e=>{if(e.persisted){suspended=false;resize();invalidate()}});
+  function rayThrough(x,y){
     const r=canvas.getBoundingClientRect();
-    return pointer.set(2*(x-r.left)/r.width-1,1-2*(y-r.top)/r.height);
+    pointer.set(2*(x-r.left)/r.width-1,1-2*(y-r.top)/r.height);
+    const near=new T.Vector3(pointer.x,pointer.y,-1).unproject(camera);
+    const far=new T.Vector3(pointer.x,pointer.y,.8).unproject(camera);
+    return {near,ray:far.sub(near).normalize()};
   }
-  function direction(x,y){
-    const p=ndc(x,y);
-    return new T.Vector3(p.x,p.y,.5).unproject(camera).sub(camera.position).normalize();
+  function anchor(x,y,distance,near=camera.near,far=camera.far){
+    cameraPose();
+    // The Osaka cover is orthographic inside a general camera, so Three's
+    // pinhole setFromCamera is not the correct picking ray at that moment.
+    const line=rayThrough(x,y);
+    picker.set(line.near,line.ray);picker.near=near;picker.far=far;
+    const hit=picker.intersectObject(model,true).find(h=>!h.object.material?.transparent);
+    return hit?.point.clone()||picker.ray.at(distance,new T.Vector3());
   }
-  function orbitAnchor(x,y,distance){
-    syncCamera();
-    picker.setFromCamera(ndc(x,y),camera);
-    picker.near=camera.near;
-    picker.far=Math.min(camera.far,distance*2.4);
-    const hit=picker.intersectObject(model,true)[0];
-    // Sky has no surface; use a comfortable foreground point along the ray.
-    return (hit?.point||picker.ray.at(distance*.77,new T.Vector3())).toArray();
+  function gripAt(x,y,alternate=false){
+    const grip={x,y,alternate};
+    if(kind==='map'&&!alternate&&!street){
+      const limit=spec.anchorFar??40,near=spec.anchorNear??1,depth=spec.anchorDepth??11;
+      const point=anchor(x,y,depth,near,limit);
+      Object.assign(grip,{point,distance:camera.position.distanceTo(point),near,limit});
+    }else if(kind==='orbit'&&!street&&orbitGrab&&!alternate){
+      const d=orbitRange();grip.point=anchor(x,y,d*.77,camera.near,Math.min(camera.far,d*2.4)).toArray();
+    }
+    return grip;
   }
-  function grab(point,dx,dy){
-    const distance=policy.orbitDistance(camera.position.toArray());
-    pose(grabOrbit(policy,point,yaw,pitch,distance,dx,dy,canvas.clientHeight,camera.fov));
+  function transform(grip,dx,dy,zoom=0,twist=0,pinch=false){
+    if(Math.abs(dx)+Math.abs(dy)+Math.abs(zoom)*70+Math.abs(twist)*70<=.003)return;
+    const x=grip.x,y=grip.y;
+    grip.x+=dx;grip.y+=dy;pause(true);beginAerialMotion();
+    const f=2.2/Math.max(1,canvas.clientHeight);
+    if(street||kind==='look'){
+      cameraPose();
+      const a=zoom?rayThrough(x,y).ray:null;
+      if(street)changeStreet(dx,dy,zoom);
+      else{lensZoom=clamp(lensZoom+zoom,-.6,.35);yaw-=dx*f;pitch+=dy*f;bound()}
+      if(a){
+        cameraPose();
+        const b=rayThrough(grip.x,grip.y).ray;
+        const heading=angleDelta(Math.atan2(a.x,-a.z),Math.atan2(b.x,-b.z));
+        const rise=Math.asin(clamp(a.y,-1,1))-Math.asin(clamp(b.y,-1,1));
+        if(street)changeStreet(-heading/f*.78,rise/f*.78);
+        else{yaw+=heading*.87;pitch+=rise*.87;bound()}
+      }
+    }else if(kind==='orbit'){
+      const range=orbitRange(),fov=manualFov(),h=canvas.clientHeight;
+      if(grip.point){
+        if(pinch||zoom||twist)pose(orbitPinch(policy,grip.point,yaw,pitch,range,range*Math.exp(zoom),twist,dx,dy,h,fov));
+        else pose(grabOrbit(policy,grip.point,yaw,pitch,range,dx,dy,h,fov));
+      }else if(pinch||zoom||twist)pose(policy.orbit(yaw+twist,pitch,range*Math.exp(zoom)));
+      else drag(yaw,pitch,range,dx,dy);
+    }else if(kind==='map'&&grip.point){
+      yaw+=twist;cameraPose();
+      grip.distance=clamp(grip.distance*Math.exp(zoom),grip.near,grip.limit);
+      camera.position.copy(grip.point).addScaledVector(rayThrough(grip.x,grip.y).ray,-grip.distance);bound();
+    }else if(kind==='walk'&&pinch){
+      if(dy)move(0,-dy*14*policy.speed/canvas.clientHeight,0);
+    }else if(kind==='walk'&&grip.alternate){
+      const scale=policy.speed*12/canvas.clientHeight;move(-dx*scale,-dy*scale,0);
+    }else drag(yaw,pitch,0,dx,dy);
+  }
+  function stopMotion(){
+    glide.reset();glideGrip=null;wheelDose.reset();wheelGrip=null;
   }
   function touchState(){
     const [a,b]=fingers.values();
     if(!b)return {x:a.x,y:a.y,n:1,span:1,angle:0};
     const dx=b.x-a.x,dy=b.y-a.y;
-    return {x:(a.x+b.x)*.5,y:(a.y+b.y)*.5,n:2,span:Math.max(10,Math.hypot(dx,dy)),angle:Math.atan2(dy,dx)};
+    return {x:(a.x+b.x)*.5,y:(a.y+b.y)*.5,n:2,span:Math.max(14,Math.hypot(dx,dy)),angle:Math.atan2(dy,dx)};
   }
   function beginGesture(){
     if(!fingers.size){gesture=null;return}
-    settleAerial();syncCamera();
-    const start=touchState(),pos=camera.position.clone();
-    gesture={...start,pos,yaw,pitch};
-    if(street){Object.assign(gesture,{streetX:street.x,streetY:street.y,streetZoom:street.zoom});return}
-    if(kind==='orbit'){
-      gesture.distance=policy.orbitDistance(pos.toArray());
-      if(orbitGrab&&start.n===1){
-        gesture.grab=orbitAnchor(start.x,start.y,gesture.distance);
-        gesture.lastX=start.x;gesture.lastY=start.y;
-      }
-    }
-    if(kind!=='map')return;
-    const limit=spec.anchorFar??40,near=spec.anchorNear??1,defaultDepth=spec.anchorDepth??11;
-    const id=ndc(start.x,start.y);
-    picker.setFromCamera(id,camera);
-    picker.near=near;picker.far=limit;
-    const hit=picker.intersectObject(model,true)[0];
-    const anchor=hit?.point.clone()||picker.ray.at(defaultDepth,new T.Vector3());
-    Object.assign(gesture,{anchor,distance:pos.distanceTo(anchor),near,limit});
+    const state=touchState();gesture={state,grip:gripAt(state.x,state.y)};
+    gesture.grip.pinch=state.n===2;glide.record(performance.now(),0,0);
   }
   function updateTouch(){
     if(!gesture||!fingers.size)return;
-    const cur=touchState(),start=gesture;
+    const cur=touchState(),start=gesture.state,n=cur.n===2;
     if(cur.n!==start.n)return;
-    const dx=cur.x-start.x,dy=cur.y-start.y;
-    if(street){
-      const f=1.75/Math.max(1,canvas.clientHeight);
-      const zoom=cur.n===2?Math.log(start.span/cur.span):0;
-      changeStreet(start.streetX+dx*f,start.streetY+dy*f,start.streetZoom+zoom,true);
-      return;
-    }
-    if(start.grab&&cur.n===1){
-      const oneX=cur.x-start.lastX,oneY=cur.y-start.lastY;
-      if(Math.hypot(oneX,oneY)>.18){
-        pause(true);grab(start.grab,oneX,oneY);
-        start.lastX=cur.x;start.lastY=cur.y;
-      }
-      return;
-    }
-    const scale=cur.n===2?cur.span/start.span:1;
-    const angle=cur.n===2?Math.atan2(Math.sin(cur.angle-start.angle),Math.cos(cur.angle-start.angle)):0;
-    if(!(Math.hypot(dx,dy)>1 || Math.abs(scale-1)>.006 || Math.abs(angle)>.008))return;
-    if(kind==='look'&&cur.n===2)return;
-    pause(true);
-    if(kind==='orbit'){
-      if(cur.n===2)pose(policy.orbit(start.yaw+angle,start.pitch,start.distance/scale));
-      else drag(start.yaw,start.pitch,start.distance,dx,dy);
-      return;
-    }
-    if(kind!=='map'){
-      if(cur.n===1)drag(start.yaw,start.pitch,0,dx,dy);
-      else{
-        camera.position.copy(start.pos);
-        move(0,-dy*14*policy.speed/canvas.clientHeight,0);
-      }
-      return;
-    }
-    // Rotate about the world-up axis around the point under the fingers,
-    // not the centre of the screen. Recompute the ray toward the *moving*
-    // centroid after changing the camera direction.
-    yaw=start.yaw+angle;
-    syncCamera();
-    const d=clamp(start.distance/scale,start.near,start.limit);
-    const ray=direction(cur.x,cur.y);
-    camera.position.copy(start.anchor).addScaledVector(ray,-d);
-    bound();
+    const dx=cur.x-start.x,dy=cur.y-start.y,angle=n?angleDelta(cur.angle,start.angle):0,zoom=n?Math.log(start.span/cur.span):0;
+    if(Math.abs(dx)+Math.abs(dy)+Math.abs(zoom)*60+Math.abs(angle)*60<.08)return;
+    transform(gesture.grip,dx,dy,zoom,angle,n);
+    if(kind!=='walk'&&kind!=='look'&&!street)glide.record(performance.now(),dx,dy,zoom,angle);
+    gesture.state=cur;
+  }
+  function updateMouse(){
+    if(!mouse)return;
+    const dx=mouse.nextX-mouse.x,dy=mouse.nextY-mouse.y;
+    if(!(dx||dy))return;
+    if(mouse.alternate&&(kind==='orbit'||kind==='look'||street))return;
+    transform(mouse.grip,dx,dy);
+    if(kind==='orbit'||kind==='map')glide.record(performance.now(),dx,dy);
+    mouse.x=mouse.nextX;mouse.y=mouse.nextY;
+  }
+  function flushInput(){
+    if(touchDirty){touchDirty=false;updateTouch()}
+    if(mouseDirty){mouseDirty=false;updateMouse()}
   }
   canvas.oncontextmenu=e=>{if(controlling)e.preventDefault()};
   canvas.onpointerdown=e=>{
     if(!controlling){
-      if(e.isPrimary&&e.button===0&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey){
-        tap={id:e.pointerId,x:e.clientX,y:e.clientY,time:e.timeStamp,slop:e.pointerType==='mouse'?5:9};
-      }
+      if(e.isPrimary&&e.button===0&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey)
+        tap={id:e.pointerId,x:e.clientX,y:e.clientY,time:e.timeStamp,slop:e.pointerType==='mouse'?5:8};
       return;
     }
-    settleAerial();canvas.focus({preventScroll:true});
-    canvas.classList.remove('keyboard-focus');
-    canvas.setPointerCapture(e.pointerId);
+    if(e.pointerType==='touch'?fingers.size>=2:![0,2].includes(e.button))return;
+    flushInput();stopMotion();
+    canvas.focus({preventScroll:true});canvas.classList.remove('keyboard-focus');canvas.setPointerCapture(e.pointerId);
     const p={x:e.clientX,y:e.clientY,id:e.pointerId};
-    if(e.pointerType==='touch'){
-      if(fingers.size===2)return;
-      if(touchDirty)updateTouch();
-      fingers.set(e.pointerId,p);
-      // A changed finger count starts a fresh gesture at the current view.
-      // Respect any last unrendered move only before (not after) changing it.
-      touchDirty=false;beginGesture();
-    }else{
-      mouse=p;
-      if(orbitGrab&&!street&&e.button===0&&!e.shiftKey)
-        mouse.grab=orbitAnchor(p.x,p.y,policy.orbitDistance(camera.position.toArray()));
+    if(e.pointerType==='touch'){fingers.set(e.pointerId,p);beginGesture()}
+    else{
+      const alternate=e.shiftKey||e.button===2;
+      mouse={...p,nextX:p.x,nextY:p.y,alternate,grip:gripAt(p.x,p.y,alternate)};
+      glide.record(performance.now(),0,0);
     }
   };
   const finish=e=>{
     if(!controlling)return;
+    flushInput();
+    let grip;
     if(fingers.has(e.pointerId)){
-      if(touchDirty)updateTouch();
-      touchDirty=false;fingers.delete(e.pointerId);beginGesture();
-    }
-    if(mouse?.id===e.pointerId)mouse=null;
+      grip=gesture?.grip;fingers.delete(e.pointerId);
+      if(fingers.size){glide.reset();beginGesture();return}gesture=null;
+    }else if(mouse?.id===e.pointerId){grip=mouse.grip;mouse=null}
+    else return;
+    if(grip&&!reduced.matches&&e.type==='pointerup'&&glide.release(performance.now())){glideGrip=grip;requestDraw()}
+    else{glide.reset();glideGrip=null}
   };
   canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=finish;
   canvas.onpointermove=e=>{
     if(!controlling)return;
-    const x=e.clientX,y=e.clientY;
+    const events=e.getCoalescedEvents?.(),p=events?.at(-1)||e,x=p.clientX,y=p.clientY;
     if(e.pointerType==='touch'){
       if(!fingers.has(e.pointerId))return;
-      fingers.set(e.pointerId,{x,y,id:e.pointerId});
-      touchDirty=true;return;
+      fingers.set(e.pointerId,{x,y,id:e.pointerId});touchDirty=true;
+    }else{
+      if(mouse?.id!==e.pointerId)return;
+      mouse.nextX=x;mouse.nextY=y;mouseDirty=true;
     }
-    if(mouse?.id!==e.pointerId)return;
-    const dx=x-mouse.x,dy=y-mouse.y;
-    if(!(dx||dy))return;
-    const alternate=e.shiftKey||e.buttons===2;
-    if(street){changeStreet(dx,dy);mouse.x=x;mouse.y=y;return}
-    if(alternate&&kind!=='map'&&kind!=='walk'){mouse.x=x;mouse.y=y;return}
-    pause(true);
-    const scale=policy.speed/canvas.clientHeight;
-    if(alternate){
-      if(kind==='map')move(-dx*scale*12,0,dy*scale*12);
-      else move(-dx*scale*12,-dy*scale*12,0);
-    }else if(mouse.grab)grab(mouse.grab,dx,dy);
-    else drag(yaw,pitch,kind==='orbit'?policy.orbitDistance(camera.position.toArray()):0,dx,dy);
-    mouse.x=x;mouse.y=y;
+    requestDraw();
   };
   function wheel(e){
-    if(!controlling||e.ctrlKey||kind==='look')return;
-    e.preventDefault();pause(true);
-    if(street)changeStreet(0,0,clamp(e.deltaY*(e.deltaMode?20:1)*.0022,-.22,.22));
-    else move(0,-clamp(e.deltaY*(e.deltaMode?26:1)*.012,-3,3)*policy.speed,0);
+    if(!controlling||e.ctrlKey)return;
+    const delta=wheelPixels(e.deltaY,e.deltaMode,canvas.clientHeight);
+    if(!delta)return;
+    if(e.cancelable)e.preventDefault();
+    pause(true);glide.reset();glideGrip=null;
+    if(kind==='walk'){move(0,-clamp(delta*.012,-3,3)*policy.speed,0);return}
+    if(!wheelGrip||Math.hypot(e.clientX-wheelGrip.x,e.clientY-wheelGrip.y)>12){
+      wheelGrip=gripAt(e.clientX,e.clientY);wheelDose.reset();
+    }
+    const amount=clamp(delta*.002,-.36,.36);
+    if(reduced.matches){transform(wheelGrip,0,0,amount);wheelGrip=null}
+    else{wheelDose.add(amount);requestDraw()}
   }
   // Passive tap recognition. Never capture or cancel a pointer from the
   // preview, never rely on a synthetic click emitted after a touch drag.
@@ -497,21 +525,19 @@ export async function start(item,dir,showHelp){
     if(e.key==='Escape'&&controlling){setControl(false,true);return}
     if(!controlling||!visible||document.activeElement!==canvas||$('dialog').open||e.ctrlKey||e.altKey||e.metaKey||!codes.includes(e.code))return;
     if(kind==='walk'&&['KeyQ','KeyE'].includes(e.code))return;
-    e.preventDefault();pause(true);down.add(e.code);
+    e.preventDefault();pause(true);stopMotion();down.add(e.code);requestDraw();
   });
   window.addEventListener('keyup',e=>down.delete(e.code));
   canvas.addEventListener('blur',()=>down.clear());
   window.addEventListener('blur',()=>setControl(false));
   window.addEventListener('keydown',e=>{if(e.key==='Tab')canvas.classList.add('keyboard-focus')});
   const key=(...names)=>Number(names.some(k=>down.has(k)));
-  let last=performance.now(),lastDraw=0,slowTime=0,metricTime=0;
-  if(film||bar)document.addEventListener('visibilitychange',()=>{last=performance.now()});
+  let lastDraw=0,slowTime=0,metricTime=0;
   function tick(now){
-    if(!running)return;
-    requestAnimationFrame(tick);
-    const raw=Math.max(0,(now-last)/1000),dt=(film||bar)?raw:Math.min(.08,raw);last=now;
-    // The authored cut keeps wall-clock time if a GPU skips a frame; manual input stays capped.
-    if(!visible||document.hidden||$('dialog').open)return;
+    frame=0;
+    if(!running||!visible||document.hidden||suspended||modal.open){last=0;return}
+    const raw=last?Math.max(0,(now-last)/1000):1/60,dt=(film||bar)?raw:Math.min(.08,raw);last=now;
+    // The authored cut keeps wall-clock time while the stage is visible.
     if(film){
       if(!reduced.matches&&(!paused||controlling)){
         environmentTime+=dt;changed=true;
@@ -524,13 +550,7 @@ export async function start(item,dir,showHelp){
           slowTime=0;metricTime=0;
         }
       }
-      if(aerialIntro){
-        const intro=aerialIntro;
-        intro.time+=dt;
-        cinema.blendFilm(filmPose,intro.begin,intro.end,cinema.ease(clamp(intro.time/.69,0,1)));
-        if(intro.time>=.69)settleAerial();
-        changed=true;
-      }
+      if(aerialIntro?.active){aerialIntro.time+=Math.min(dt,.08);changed=true}
       if(!paused){
         if(transition){
           transition.time+=dt;
@@ -556,7 +576,9 @@ export async function start(item,dir,showHelp){
       bound();
     }
     if(bar&&!reduced.matches&&(!paused||controlling)){environmentTime+=raw;changed=true}
-    if(touchDirty){updateTouch();touchDirty=false}
+    flushInput();
+    if(wheelGrip){const d=wheelDose.step(raw);if(d)transform(wheelGrip,0,0,d);else wheelGrip=null}
+    if(glideGrip){const d=glide.step(now,raw);if(d)transform(glideGrip,...d,glideGrip.pinch);else glideGrip=null}
     if(down.size){
       const motionDt=(film||bar)?Math.min(.10,dt):dt;
       const s=motionDt*5*policy.speed;
@@ -567,6 +589,8 @@ export async function start(item,dir,showHelp){
     }
     const interval=bar&&software?50:(film||bar)&&mobile?31:0;
     if(changed&&(now-lastDraw>=interval||(paused&&!controlling))){draw();lastDraw=now}
+    if(changed||!paused||down.size||wheelGrip||glideGrip||aerialIntro?.active||((film||bar)&&controlling&&!reduced.matches))requestDraw();
+    else last=0;
   }
-  requestAnimationFrame(tick);
+  booted=true;requestDraw();
 }

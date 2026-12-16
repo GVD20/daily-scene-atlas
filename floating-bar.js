@@ -162,5 +162,5 @@ export async function setupFloatingBar(scene,model,renderer,config,{mobile,softw
     }
     strength.value=1;
   }
-  return {update};
+  return {update,dispose(){mirror?.dispose();panorama?.dispose()}};
 }

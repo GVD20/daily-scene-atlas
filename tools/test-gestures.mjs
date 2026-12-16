@@ -1,0 +1,23 @@
+import assert from 'node:assert/strict';
+import {Glide,WheelDose,angleDelta,wheelPixels} from '../gesture-motion.js';
+import {cameraPolicy,orbitPinch,orbitScreenPoint} from '../camera-policy.js';
+const near=(a,b,tol=.001)=>assert.ok(Math.abs(a-b)<=tol,\`${a} vs ${b}\`);
+near(angleDelta(-3.12,3.12),.0431853);
+assert.equal(wheelPixels(3,1,500),48);
+assert.equal(wheelPixels(1,2,500),500);
+function wheel(hz){const w=new WheelDose();w.add(.34);let sum=0;for(let i=0;i<hz/2;i++)sum+=w.step(1/hz);return sum}
+near(wheel(60),wheel(120));near(wheel(30),.34);
+const g=new Glide();g.record(0,0,0);g.record(16,16,4);g.record(32,16,4);
+assert.ok(g.release(35));const first=g.step(51,.016),second=g.step(67,.016);
+assert.ok(first[0]>second[0]&&second[0]>0);near(first[0],first[1]*4);
+assert.equal(g.step(450,.016),null);
+g.record(500,0,0);g.record(516,6,3);assert.equal(g.release(630),false);
+const p=cameraPolicy({keys:[[0,1,12]],controls:{mode:'orbit',target:[0,0,0],pitch:[-25,-2],yaw:[-55,55],distance:[8,22]}});
+const point=[1.8,2.1,5.3], yaw=.23, pitch=-.16, r=12,h=640, f=50;
+const a=orbitScreenPoint(point,p.target,yaw,pitch,r,h,f);
+const o=orbitPinch(p,point,yaw,pitch,r,11.7,.018,4,-3,h,f);
+const r2=p.orbitDistance(o.pos),b=orbitScreenPoint(point,p.target,o.yaw,o.pitch,r2,h,f);
+const unassisted=orbitScreenPoint(point,p.target,yaw+.018,pitch,11.7,h,f);
+assert.ok(Math.hypot(b[0]-a[0]-4,b[1]-a[1]+3)<Math.hypot(unassisted[0]-a[0]-4,unassisted[1]-a[1]+3));
+near(r2,11.7);
+console.log('Gesture physics: circular angles, normalized wheel, decaying bounded glide, constrained anchored pinch');

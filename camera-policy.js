@@ -9,9 +9,9 @@ const azimuth=(angle,range,wrap)=>{
 };
 const help={
   walk:['第一人称漫游','电脑：拖动环顾，滚轮或 WASD 行走。双脚留在同一层地面，不可飞行。','手机：单指环顾，双指上下滑动行走；也可以点脚步按钮前进或后退。'],
-  orbit:['环绕主体','电脑：拖动绕主体旋转，滚轮缩放。W/S 调距离，A/D 左右环绕，Q/E 调高低。','手机：单指环绕，双指旋转或捏合。视线一直对准主体，不可平移。'],
-  map:['自由探索','电脑：拖动环顾，滚轮前后移动。Shift 拖动可平移，WASD 移动，Q/E 升降。','手机：单指平移，双指围绕指间的表面旋转或缩放。'],
-  look:['限角观赏','电脑：拖动环顾；方向键也可调整视线。','手机：单指环顾。机位固定，视角只在指定范围内变化。']
+  orbit:['环绕主体','电脑：拖动绕主体旋转，滚轮缩放。W/S 调距离，A/D 左右环绕，Q/E 调高低。','手机：单指拖动画面，双指以指间位置为参考旋转和缩放。取景始终围绕主体，不可平移。'],
+  map:['自由探索','电脑：拖动平移，滚轮在光标处缩放。Shift 拖动环顾，WASD 移动，Q/E 升降。','手机：单指平移，双指围绕指间的表面旋转或缩放。'],
+  look:['限角观赏','电脑：拖动环顾，滚轮调整取景，方向键也可移动视线。','手机：单指环顾，双指以指间位置为参考缩放。机位固定，视角有界。']
 };
 export function cameraPolicy(spec){
   const cfg=spec.controls??{mode:'map'},mode=cfg.mode;
@@ -81,4 +81,15 @@ export function grabOrbit(policy,point,yaw,pitch,radius,dx,dy,height,fov){
     if(motion>0)return pose;
   }
   return policy.orbit(yaw,pitch,radius);
+}
+
+// Preserve the object under the two fingers as far as a subject-locked
+// orbit allows. A little screen-space residual keeps deliberate twist.
+export function orbitPinch(policy,point,yaw,pitch,radius,nextRadius,twist,dx,dy,height,fov){
+  const before=orbitScreenPoint(point,policy.target,yaw,pitch,radius,height,fov);
+  const view=policy.orbit(yaw+twist,pitch,nextRadius);
+  const r=policy.orbitDistance(view.pos),after=orbitScreenPoint(point,policy.target,view.yaw,view.pitch,r,height,fov);
+  const weight=twist ? .72 : 1;
+  return grabOrbit(policy,point,view.yaw,view.pitch,r,(before[0]+dx-after[0])*weight,
+    (before[1]+dy-after[1])*weight,height,fov);
 }
