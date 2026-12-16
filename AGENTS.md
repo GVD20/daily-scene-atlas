@@ -86,7 +86,7 @@ blender -b "$SOURCE" --disable-autoexec -t 2 --python-exit-code 42 \
   -P tools/check-floating-camera.py -- "$SCENE_MANIFEST"
 ```
 
-- 分区用 Cycles Combined 在原工程材质和灯光下烘焙颜色、直射、三次漫反弹与发光。透明窗和玻璃器皿的厚度、液面、部分薄雾细节独立导出，排除容积交界面。浏览器按材质 IOR 和色彩近似 Fresnel；硬件 WebGL 以低分辨率镜像当前三维模型呈现水上倒影，低端软件渲染保留实时海浪与天光，不跑二次场景通道。水面不是 Cycles 逐帧动画，也不是照片投影。
+- 分区用 Cycles Combined 在原工程材质和灯光下烘焙颜色、直射、三次漫反弹与发光。合并前保留原物体坐标、生成坐标与独立噪声种子，不把众多木构件纹理抹成单色。透明窗和玻璃器皿的厚度、液面、部分薄雾细节独立导出，排除容积交界面与毫米级凝结水珠，微小远处几何使用较轻网格；CRT 保留原作者绘制的独立荧光纹理。浏览器按材质 IOR 和色彩近似 Fresnel；硬件 WebGL 以低分辨率镜像当前三维模型呈现水上倒影，低端软件渲染保留实时海浪与天光，不跑二次场景通道。水面不是 Cycles 逐帧动画，也不是照片投影。
 - `lighting:"floating-bar"` 读取明确的 `sea` 颜色与太阳向量。外景使用限角主体环绕，`inside` 是眼高、有限角度且位置锁定的一份普通 `camera` 配置。门形按钮在同一模型内切换；视角按钮不激活 3D 手势。验收外景自动回环、室内各个预设视线、两视角原生滚动/短触碰、手机窄屏、减弱动态和无 WebGL 的静帧。
 - 可选 `videos` 每条写 `file,poster,label,description,width,height`。优先 H.264/MP4（有单独授权才公开发布）和 Fast Start，贴做好的本期海报。保持 `controls`、`playsinline`、`preload="none"`，不能自动播放或从画廊首页请求影片。单一影片低于 64 MB、总影片低于 112 MB；独立于场景静态资产预算。首发不以影片是否完成为前提。
 

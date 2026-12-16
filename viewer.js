@@ -47,7 +47,9 @@ export async function start(item,dir,showHelp){
   const previewLabel='三维预览。点击画面或按 Enter、空格进入操控。未进入时可正常滚动页面。';
   canvas.setAttribute('aria-label',previewLabel);
   const streetHelp=['街道视角','按住拖动环顾，滚轮调整视野；不会离开当前机位。','单指环顾，双指捏合缩放；点播放回到飞行路线。'];
-  const help=()=>street?streetHelp:policy.help;
+  const help=()=>street?streetHelp:bar?
+    [policy.help[0],policy.help[1]+(interior?' 门形图标返回甲板。':' 门形图标可切到吧台内。'),policy.help[2]]:
+    policy.help;
   $('tips').onclick=()=>showHelp(help());
   const rad=Math.PI/180;
   let phase=0,yaw=0,pitch=0,changed=true,visible=true,running=true,paused=false,transition=null;
@@ -60,7 +62,7 @@ export async function start(item,dir,showHelp){
     const w=Math.max(1,stage.clientWidth),h=Math.max(1,stage.clientHeight);
     const budget=film?(software?390000:mobile?830000:1790000)*(lowQuality ? .56 : 1):
       bar?(software?420000:mobile?920000:1750000):software?560000:1900000;
-    renderer.setPixelRatio(Math.min(devicePixelRatio,film&&mobile?1.28:1.65,Math.sqrt(budget/(w*h))));
+    renderer.setPixelRatio(Math.min(devicePixelRatio,(film||bar)&&mobile?1.28:1.65,Math.sqrt(budget/(w*h))));
     renderer.setSize(w,h,false);
     camera.aspect=w/h;
     if(blurCamera)blurCamera.aspect=camera.aspect;
@@ -561,7 +563,8 @@ export async function start(item,dir,showHelp){
       if(kind==='look'){yaw+=side*dt;pitch+=ahead*dt;bound()}
       else move(s*side,s*ahead,s*(key('KeyE')-key('KeyQ')));
     }
-    if(changed&&(!(film||bar)||!mobile||now-lastDraw>=31||(paused&&!controlling))){draw();lastDraw=now}
+    const interval=bar&&software?50:(film||bar)&&mobile?31:0;
+    if(changed&&(now-lastDraw>=interval||(paused&&!controlling))){draw();lastDraw=now}
   }
   requestAnimationFrame(tick);
 }

@@ -1,11 +1,12 @@
 """Transfer the actual packed floating-bar project to the web: isolated UV
 atlases baked in Cycles and separate marked optics. Never save the .blend."""
-import argparse,bpy,bmesh,json,math,sys
+import argparse,bpy,bmesh,json,math,sys,zlib
+import numpy as np
 from pathlib import Path
 p=argparse.ArgumentParser()
 p.add_argument('out',type=Path);p.add_argument('--size',type=int,default=1536)
 p.add_argument('--samples',type=int,default=10);p.add_argument('--threads',type=int,default=2)
-p.add_argument('--face-budget',type=int,default=420000)
+p.add_argument('--face-budget',type=int,default=850000)
 a=p.parse_args(sys.argv[sys.argv.index('--')+1:])
 assert 128<=a.size<=2560 and 1<=a.samples<=48 and 1<=a.threads<=8
 a.out=a.out.resolve();a.out.mkdir(parents=True,exist_ok=True)
@@ -31,11 +32,11 @@ def zone(o):
 
 def optic(m):
     n=m.name.lower()
+    if n.startswith('bar | crt | phosphor'):return 'screen'
     kind=m.get('bar_optics')
     for tag in ['glass','contact','spirit','volume','ice','mist']:
         if n.startswith('bar | '+tag+' |'):kind=tag
-    if kind=='volume':return 'omit'
-    if kind=='mist':kind='dew'
+    if kind in ['volume','mist']:return 'omit' # volumetric boundary and millimetre condensation
     if not kind and ('window glass' in n or 'glazing' in n):kind='pane'
     bsdf=(next((v for v in m.node_tree.nodes if v.type=='BSDF_PRINCIPLED'),None)
           if m.use_nodes and m.node_tree else None)
@@ -59,9 +60,56 @@ def keep_faces(data,keep):
     if extra:bmesh.ops.delete(bm,geom=extra,context='VERTS')
     bm.to_mesh(data);bm.free();data.update()
 
+def cached_coordinates(o,original):
+    """Keep local/generated grain and a deterministic unique seed across batching.
+    Joining without these attributes would turn every wooden post into the same smear."""
+    me=o.data;n=len(me.vertices)
+    xyz=np.empty((n,3),'f');me.vertices.foreach_get('co',xyz.reshape(-1))
+    lo=xyz.min(0);span=np.maximum(xyz.max(0)-lo,1.e-6)
+    for name,values in [('WebLocal',xyz),('WebGenerated',(xyz-lo)/span)]:
+        x=me.attributes.new(name,'FLOAT_VECTOR','POINT')
+        x.data.foreach_set('vector',values.astype('f',copy=False).reshape(-1))
+    seed=(zlib.crc32(original.name.encode('utf-8'))+.5)/4294967296.
+    noise=me.attributes.new('WebObjectNoise','FLOAT','POINT')
+    noise.data.foreach_set('value',np.full(n,seed,'f'))
+    before=next((uv for uv in me.uv_layers if uv.active_render),None)
+    if before:
+        buf=np.empty(len(me.loops)*2,'f');before.uv.foreach_get('vector',buf)
+        copy=me.uv_layers.new(name='WebOriginalUV',do_init=False)
+        copy.uv.foreach_set('vector',buf);before.active_render=True
+
+def stabilize(mat):
+    """Replace shader auto-coordinates with attributes; explicit world coords stay."""
+    mat.use_nodes=True
+    tree=mat.node_tree
+    attrs={}
+    implicit={'TEX_NOISE','TEX_VORONOI','TEX_WAVE','TEX_MUSGRAVE','TEX_BRICK','TEX_CHECKER','TEX_MAGIC','TEX_WHITE_NOISE','TEX_GRADIENT'}
+    def attr(name,out='Vector'):
+        if name not in attrs:
+            n=tree.nodes.new('ShaderNodeAttribute');n.attribute_name=name
+            attrs[name]=n
+        return attrs[name].outputs[out]
+    def redirect(output,replacement):
+        for wire in list(output.links):tree.links.new(replacement,wire.to_socket)
+    uv=None
+    for n in list(tree.nodes):
+        if n.type=='TEX_COORD':
+            if n.outputs['Generated'].is_linked:redirect(n.outputs['Generated'],attr('WebGenerated'))
+            if not n.object and n.outputs['Object'].is_linked:redirect(n.outputs['Object'],attr('WebLocal'))
+        if n.type=='OBJECT_INFO' and n.outputs['Random'].is_linked:
+            redirect(n.outputs['Random'],attr('WebObjectNoise','Fac'))
+        v=n.inputs.get('Vector')
+        if not v or v.is_linked:continue
+        if n.type in implicit:tree.links.new(attr('WebGenerated'),v)
+        if n.type=='TEX_IMAGE':
+            if uv is None:
+                uv=tree.nodes.new('ShaderNodeUVMap');uv.uv_map='WebOriginalUV'
+            tree.links.new(uv.outputs[0],v)
+
+
 src=[o for o in bl.view_layer.objects if o.type in {'MESH','CURVE','FONT','SURFACE','META'} and o.visible_get() and not o.hide_render]
 work=bpy.data.collections.new('Web transfer');s.collection.children.link(work)
-bakes={};lenses={};assets=[]
+bakes={};lenses={};screens=[];assets=[]
 dg=bl.evaluated_depsgraph_get()
 neutral=bpy.data.materials.new('Neutral');neutral.use_nodes=True
 for orig in sorted(src,key=lambda ob:ob.name):
@@ -84,18 +132,45 @@ for orig in sorted(src,key=lambda ob:ob.name):
         keep_faces(copy,faces)
         o=bpy.data.objects.new(orig.name+' • receiver',copy);work.objects.link(o)
         o.matrix_world=orig.matrix_world.copy()
-        if key is None:bakes.setdefault(zone(orig),[]).append(o)
+        if key is None:
+            cached_coordinates(o,orig)
+            bakes.setdefault(zone(orig),[]).append(o)
+        elif key=='screen':screens.append(o)
         else:lenses.setdefault(key,[]).append(o)
     if not data.users:bpy.data.meshes.remove(data)
     orig.hide_render=True;orig.hide_set(True)
 
-face_count=sum(len(o.data.polygons) for group in list(bakes.values())+list(lenses.values()) for o in group)
+face_count=sum(len(o.data.polygons) for group in list(bakes.values())+list(lenses.values())+[screens] for o in group)
 assert bakes and 0<face_count<=a.face_budget,f'No usable static source or too many polygons: {face_count}'
 print('Source',face_count,'faces,',len(src),'objects; baked groups',[(k,len(g)) for k,g in bakes.items()],
       'optical groups',len(lenses),flush=True)
 
+def tris(obj):
+    obj.data.calc_loop_triangles()
+    return len(obj.data.loop_triangles)
+
+def compress_geometry(obj,budget):
+    count=tris(obj)
+    if count<=budget:return
+    select([obj])
+    m=obj.modifiers.new('Web geometry budget','DECIMATE')
+    m.ratio=max(.24,budget/count)
+    bpy.ops.object.modifier_apply(modifier=m.name)
+    print('Detail proxy',obj.name,count,'->',tris(obj),'triangles',flush=True)
+
+
+for mat in {m for items in bakes.values() for o in items for m in o.data.materials}:stabilize(mat)
+# One receiver per zone lets Cycles build its acceleration structure once, not
+# once per rivet. The original per-object texture coordinates survived above.
+batched={}
+for key,objs in bakes.items():
+    select(objs)
+    if len(objs)>1:bpy.ops.object.join()
+    compress_geometry(bl.object,{'shell':155000,'deck':105000,'furnishing':60000,'interior':122000}.get(key,85000))
+    batched[key]=[bl.object]
+
 maps=[]
-for key,objs in sorted(bakes.items()):
+for key,objs in sorted(batched.items()):
     size=max(128,min(2560,round(a.size*(1.25 if key in ['interior','shell'] else 1)/64)*64))
     if len(objs)<=2 and sum(len(o.data.polygons) for o in objs)<200:size=min(size,640)
     margin=max(3,round(size/512))
@@ -145,18 +220,37 @@ for key,objs,path in maps:
         for layer in list(me.uv_layers):
             if layer.name!=keep:me.uv_layers.remove(layer)
         me.uv_layers.active_index=0
+        for attr in list(me.attributes):
+            if attr.name in {'WebLocal','WebGenerated','WebObjectNoise'}:me.attributes.remove(attr)
     combined(objs,mat,'Bar • '+key)['atlas_baked']='Cycles Combined: diffuse albedo, direct, 3 indirect diffuse bounces, emission'
+
+# The tiny curved phosphor screen keeps its own locally packed source text.
+# It also participated in the preceding Cycles bakes as the emitter.
+for o in screens:
+    old=next(m for m in o.data.materials if m.name.lower().startswith('bar | crt | phosphor'))
+    orig=next(n.image for n in old.node_tree.nodes if n.type=='TEX_IMAGE' and n.image)
+    mat=bpy.data.materials.new('CRT • packed phosphor artwork');mat.use_nodes=True
+    nodes=mat.node_tree.nodes;links=mat.node_tree.links
+    img=nodes.new('ShaderNodeTexImage');img.image=orig
+    emission=nodes.new('ShaderNodeBackground')
+    links.new(img.outputs[0],emission.inputs[0]);links.new(emission.outputs[0],nodes['Material Output'].inputs[0])
+    combined([o],mat,'CRT • curved glass')
+
+lens_tri=sum(tris(o) for group in lenses.values() for o in group)
+lens_scale=min(1.,85000/max(1,lens_tri))
 
 for idx,((kind,rgb,ior),objs) in enumerate(sorted(lenses.items())):
     mat=bpy.data.materials.new('Lens • '+kind);mat.use_nodes=True
     bsdf=mat.node_tree.nodes.get('Principled BSDF')
     bsdf.inputs['Base Color'].default_value=(*rgb,1);bsdf.inputs['Roughness'].default_value=.17
     o=combined(objs,mat,f'Optics • {kind} {idx+1}')
+    if lens_scale<1:compress_geometry(o,max(60,int(tris(o)*lens_scale)))
     for q in (o,mat):q['bar_optics']=kind;q['bar_rgb']=list(rgb);q['bar_ior']=ior
 
-assert 1<=len(assets)<=143
+total_tri=sum(tris(o) for o in assets)
+assert 1<=len(assets)<=143 and total_tri<=648000,f'Web complexity caps exceeded: {total_tri} triangles, {len(assets)} primitives'
 select(assets)
 assert 'FINISHED' in bpy.ops.export_scene.gltf(filepath=str(a.out/'scene.glb'),export_format='GLB',use_selection=True,
     export_yup=True,export_animations=False,export_cameras=False,export_lights=False,export_extras=True,export_image_format='JPEG')
 (a.out/'bake-report.json').write_text(json.dumps({'samples':a.samples,'threads':a.threads,'faces':face_count,
-    'atlases':len(maps),'opticalDraws':len(lenses)},indent=2)+'\n')
+    'atlases':len(maps),'opticalDraws':len(lenses),'webTriangles':total_tri},indent=2)+'\n')

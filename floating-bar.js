@@ -14,6 +14,8 @@ vec3 atmosphere(vec3 r){
 const surface=`
 uniform float time;
 vec3 ocean(vec2 p){
+  // Slight directional drift and unequal wavelengths prevent a tiled-looking sea.
+  p+=vec2(sin(.32*p.y+.18*p.x-.16*time),cos(.24*p.x-.18*p.y-.11*time))*.37;
   vec2 a=normalize(vec2(.83,.55)),b=normalize(vec2(-.39,.92));
   vec2 c=normalize(vec2(.96,-.28)),d=normalize(vec2(.21,.98));
   float p0=dot(p,a)*2.06-time*1.62,p1=dot(p,b)*3.27-time*2.22;
@@ -66,7 +68,7 @@ export function setupFloatingBar(scene,model,renderer,config,{mobile,software}){
       void main(){
         vec3 w=ocean(p.xz),view=normalize(cameraPosition-p);
         float d=distance(cameraPosition,p);
-        vec3 N=normalize(mix(vec3(-w.y,1.,-w.z),vec3(0.,1.,0.),smoothstep(33.,150.,d)));
+        vec3 N=normalize(mix(vec3(-w.y,1.,-w.z),vec3(0.,1.,0.),smoothstep(21.,105.,d)));
         vec3 ray=reflect(-view,N);
         float f=.02037+.97963*pow(1.-max(0.,dot(N,view)),5.);
         vec3 lit=atmosphere(ray);
@@ -121,13 +123,15 @@ export function setupFloatingBar(scene,model,renderer,config,{mobile,software}){
 
   const at=new T.Vector3(),aim=new T.Vector3(),up=new T.Vector3();
   const lastEye=new T.Vector3(Infinity,0,0),lastAim=new T.Vector3();
-  let frames=0;
+  let frames=0,lastAspect=-1,lastFov=-1;
   function update(time,camera){
     clock.value=time;sky.position.copy(camera.position);
     if(!mirror)return;
     camera.getWorldDirection(aim);
-    const moved=lastEye.distanceToSquared(camera.position)>.000005||lastAim.distanceToSquared(aim)>.000005;
-    if(!moved||((frames++%(mobile?5:3))!==0&&Number.isFinite(lastEye.x)))return;
+    const lens=lastAspect!==camera.aspect||lastFov!==camera.fov;
+    const moved=lens||lastEye.distanceToSquared(camera.position)>.000005||lastAim.distanceToSquared(aim)>.000005;
+    if(!moved||(!lens&&(frames++%(mobile?5:3))!==0))return;
+    lastAspect=camera.aspect;lastFov=camera.fov;
     lastEye.copy(camera.position);lastAim.copy(aim);
     mcam.copy(camera);at.copy(camera.position).add(aim);
     mcam.position.y*=-1;at.y*=-1;
