@@ -16,12 +16,12 @@ def check(value,msg):
 def read(p):return json.loads(p.read_text(encoding='utf-8'))
 def http(s):return urlparse(s).scheme=='https' and bool(urlparse(s).netloc)
 def solid(value):return isinstance(value,str) and value.strip()
-def file(folder,name):
-    check(re.fullmatch('[a-zA-Z0-9_-]+[.](webp|png|jpe?g|glb)',name),'Unsafe filename: '+name)
+def file(folder,name,ext='webp|png|jpe?g|glb'):
+    check(isinstance(name,str) and re.fullmatch('[a-zA-Z0-9_-]+[.]('+ext+')',name),'Unsafe filename: '+str(name))
     path=folder/name
     check(path.is_file() and not path.is_symlink() and path.stat().st_size,'Missing: '+name)
     return path
-def glb(path):
+def glb(path,feature=False):
     raw=path.read_bytes()
     sig,ver,n,j,tag=struct.unpack_from('<4sIII4s',raw)
     check((sig,ver,n,tag)==(b'glTF',2,len(raw),b'JSON'),'Malformed GLB')
@@ -31,9 +31,9 @@ def glb(path):
     check(all(i.get('mimeType') in ['image/jpeg','image/png','image/webp'] for i in g.get('images',[])),'Unsupported maps')
     prims=[p for m in g['meshes'] for p in m['primitives']]
     tris=sum(g['accessors'][p.get('indices',p['attributes']['POSITION'])]['count']//3 for p in prims)
-    check(0<tris<=650000 and len(prims)<=150,'Geometry exceeds budget')
-    check(n<12_000_000,'GLB exceeds budget')
-    return f"{tris:,} tris · {len(prims)} primitives · {len(g.get('images',[]))} maps · {n/1e6:.2f} MB"
+    check(0<tris<=(840000 if feature else 650000) and len(prims)<=150,'Geometry exceeds budget')
+    check(n<(20_000_000 if feature else 12_000_000),'GLB exceeds budget')
+    return tris,f"{tris:,} tris · {len(prims)} primitives · {len(g.get('images',[]))} maps · {n/1e6:.2f} MB"
 def sequence(v,n):
     return isinstance(v,list) and len(v)==n and all(isinstance(x,(int,float)) and not isinstance(x,bool) and math.isfinite(x) for x in v)
 def ordered(v,lo,hi,allow_equal=False):
@@ -83,6 +83,40 @@ def camera(cam):
     for *_,az,tilt in keys:
         check((not yaw or yaw[0]<=az<=yaw[1]) and pitch[0]<=tilt<=pitch[1],'Camera key outside angular limits')
 
+def camera_pose(p,fov=False):
+    check(sequence(p,len(p)) and len(p) in ([8,10] if fov else [7]),'Malformed cinema pose')
+    check(all(abs(x)<8500 for x in p[:3]) and abs(math.hypot(*p[3:7])-1)<.006,'Invalid position/quaternion')
+    if fov:check(15<=p[7]<=110 and all(abs(x)<=1.5 for x in p[8:]),'Invalid cinematic lens')
+
+def cinema(folder,manifest):
+    path=file(folder,manifest['cinema'],'json')
+    check(path.stat().st_size<1_800_000,'Cinema data exceeds 1.8 MB')
+    tour=read(path);c=tour['cover'];fpv=tour['fpv']
+    check(sequence(c['position'],3) and sequence(c['quaternion'],4),'Invalid orthographic cover')
+    camera_pose(c['position']+c['quaternion'])
+    check(1<=c.get('orthoHeight',c.get('orthoScale',0))<=3000 and .35<=c.get('aspect',.73)<=3.2,'Invalid cover framing')
+    check(.35<=fpv.get('aspect',16/9)<=3.2 and .015<=fpv.get('near',.12)<=2,'Invalid FPV cover or near plane')
+    fps=fpv['fps'];frames=fpv['frames']
+    check(isinstance(fps,int) and 12<=fps<=60 and 8<=len(frames)<=3600,'Invalid camera sample rate/count')
+    for p in frames:camera_pose(p,True)
+    check(1<=tour.get('transitionSeconds',4.8)<=18 and 0<=tour.get('holdSeconds',1.6)<=12,'Invalid transition or hold')
+    check(0<=fpv.get('shutter',.4)<=1 and sequence(tour.get('approachOffset',[0,0,0]),3),'Invalid shutter/fly-in')
+    for p in (c,fpv):check(sequence(p.get('shift',p.get('lensShift',[0,0])),2),'Invalid lens shift')
+    routes=tour.get('traffic',{}).get('loops',[])
+    check(len(routes)<=18 and sum(len(route['cars']) for route in routes)<=180,'Traffic exceeds instance/route budget')
+    for route in routes:
+        points=route['points'];cars=route['cars']
+        check(2+(route.get('closed',True))<=len(points)<=600 and all(sequence(p,3) for p in points),'Invalid traffic path')
+        check(all(math.dist(a,b)>.025 for a,b in zip(points,points[1:])) and
+              (not route.get('closed',True) or math.dist(points[0],points[-1])>.025),'Traffic repeats a point')
+        check(.05<=route['speed']<=60 and 1<=len(cars)<=70 and all(abs(c.get('offset',0))<10000 for c in cars),'Traffic speed/count/offset')
+    lights=tour.get('lights',[])
+    check(len(lights)<=48,'Too many authored dynamic emitters')
+    check(all(sequence(l['position'],3) and 0<=l.get('intensity',.5)<=20 and .2<=l.get('distance',17)<=85 for l in lights),'Invalid dynamic light')
+    if tour.get('lighting',{}).get('reflection'):
+        check(tour['lighting']['reflection']==manifest.get('reflection'),'Declare the optional reflection probe in scene.json')
+
+
 def validate(slug):
     check(re.fullmatch(r'20\d\d-\d\d-\d\d-[a-z0-9]+(?:-[a-z0-9]+)*',slug),'Invalid scene ID')
     folder=SCENES/slug
@@ -93,9 +127,17 @@ def validate(slug):
     check(item['created'][:10]==slug[:10] and item['created'].endswith('+08:00'),'Expected local creation timestamp +08:00')
     datetime.fromisoformat(item['created'])
     if item.get('reading'):check(http(item['reading']['url']),'Invalid source link')
-    stats=glb(file(folder,item['model']))
+    feature=bool(item.get('cinema'))
+    check(not feature or (item['lighting']=='osaka-live' and item['camera']['controls']['mode']=='orbit'),'Cinematic scene requires an appropriate manual policy')
+    tris,stats=glb(file(folder,item['model']),feature)
+    if item.get('detailModel'):
+        check(feature,'Only the cinematic budget allows a separate geometry payload')
+        detail_tris,detail_stats=glb(file(folder,item['detailModel']),feature)
+        check(tris+detail_tris<=840000,'Total feature geometry exceeds budget')
+        stats+=' + '+detail_stats
+    if feature:cinema(folder,item)
     file(folder,item['poster'])
-    for k in ('panorama','lightmap'):
+    for k in ('panorama','lightmap','reflection'):
         if item.get(k):file(folder,item[k])
     check(len(item['stills'])>=2 and any('AO' in s['label'] for s in item['stills']),'Need colour and AO stills')
     for s in item['stills']:
@@ -111,10 +153,13 @@ def validate(slug):
         if LICENSES[lic]:check(r['licenseURL']==LICENSES[lic],'Wrong license URL')
     camera(item['camera'])
     expected={item['model'],item['poster'],'scene.json'}|{s['file'] for s in item['stills']+item['references']}
-    for k in ('panorama','lightmap'):
+    for k in ('panorama','lightmap','reflection'):
+        if item.get(k):expected.add(item[k])
+    for k in ('cinema','detailModel'):
         if item.get(k):expected.add(item[k])
     check({f.name for f in folder.iterdir()}==expected,'Remove unlisted assets in '+slug)
-    check(sum(i.stat().st_size for i in folder.iterdir())<16_000_000,'Scene exceeds 16 MB')
+    max_size=26_000_000 if feature else 16_000_000
+    check(sum(i.stat().st_size for i in folder.iterdir())<max_size,'Scene exceeds scene byte budget')
     print(slug,stats)
     return item['number']
 def run():

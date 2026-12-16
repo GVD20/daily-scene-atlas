@@ -9,13 +9,35 @@ export async function start(item,dir,showHelp){
   // Keep CPU-only WebGL implementations usable without penalising real GPUs.
   const gl=renderer.getContext(),info=gl.getExtension('WEBGL_debug_renderer_info');
   const software=info&&/SwiftShader|llvmpipe|softpipe/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL));
+  const mobile=matchMedia('(pointer:coarse)').matches||Math.min(screen.width,screen.height)<580;
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(82,1,item.camera.near??.06,item.camera.far??240);
+  let cinema,data,osakaLive,film,filmPose,filmTarget,blurCamera,blurPose,blurPass,street=null;
+  let manualCinema=null,aerialIntro=null,environmentTime=0,lowQuality=false;
+  if(item.cinema){
+    $('status').textContent='准备飞行路线…';
+    const [route,geometry,lighting]=await Promise.all([
+      fetch(dir+item.cinema).then(r=>{if(!r.ok)throw new Error('Cinema route unavailable');return r.json()}),
+      import('./cinema.js'),import('./osaka-live.js'),
+    ]);
+    data=route;cinema=geometry;osakaLive=lighting;
+    film=cinema.createFilm(data);filmPose=cinema.filmPose();filmTarget=cinema.filmPose();
+    camera.near=data.fpv.near??camera.near;
+    blurPose=cinema.filmPose();
+    blurCamera=new T.PerspectiveCamera(50,1,camera.near,camera.far);
+    if(!software){
+      const {createCinemaPass}=await import('./cinema-pass.js');
+      blurPass=createCinemaPass(renderer,mobile);
+    }
+    stage.dataset.tour='film';
+  }
   const spec=item.camera,keys=spec.keys,policy=cameraPolicy(spec),kind=policy.mode;
   const orbitGrab=kind==='orbit'&&spec.controls?.orbitDrag==='grab';
   stage.dataset.camera=kind;
   const previewLabel='三维预览。点击画面或按 Enter、空格进入操控。未进入时可正常滚动页面。';
   canvas.setAttribute('aria-label',previewLabel);
-  $('tips').onclick=()=>showHelp(policy.help);
+  const streetHelp=['街道视角','按住拖动环顾，滚轮调整视野；不会离开当前机位。','单指环顾，双指捏合缩放；点播放回到飞行路线。'];
+  const help=()=>street?streetHelp:policy.help;
+  $('tips').onclick=()=>showHelp(help());
   $('step-controls').hidden=kind!=='walk';
   const path=new T.CatmullRomCurve3(keys.map(([x,y,z])=>new T.Vector3(x,y,z)),true,'catmullrom',.42);
   const angles=kind==='orbit'?null:new T.CatmullRomCurve3(keys.map(a=>new T.Vector3(a[3],a[4],0)),true,'catmullrom',.42);
@@ -23,13 +45,17 @@ export async function start(item,dir,showHelp){
   let phase=0,yaw=0,pitch=0,changed=true,visible=true,running=true,paused=false,transition=null;
   const reduced=matchMedia('(prefers-reduced-motion:reduce)');
   const down=new Set(), fingers=new Map();
-  const pointer=new T.Vector2(), picker=new T.Raycaster();
+  const pointer=new T.Vector2(),picker=new T.Raycaster();
+  const streetTurn=new T.Quaternion(),streetEuler=new T.Euler(0,0,0,'YXZ');
   let mouse=null,gesture=null,touchDirty=false;
   function resize(){
-    const w=stage.clientWidth,h=stage.clientHeight;
-    renderer.setPixelRatio(Math.min(devicePixelRatio,1.65,Math.sqrt((software?560000:1900000)/(w*h))));
+    const w=Math.max(1,stage.clientWidth),h=Math.max(1,stage.clientHeight);
+    const budget=film?(software?390000:mobile?830000:1790000)*(lowQuality ? .56 : 1):
+      software?560000:1900000;
+    renderer.setPixelRatio(Math.min(devicePixelRatio,film&&mobile?1.28:1.65,Math.sqrt(budget/(w*h))));
     renderer.setSize(w,h,false);
     camera.aspect=w/h;
+    if(blurCamera)blurCamera.aspect=camera.aspect;
     camera.fov=w<h?spec.mobileFov:spec.fov;
     camera.updateProjectionMatrix();
     changed=true;
@@ -42,13 +68,14 @@ export async function start(item,dir,showHelp){
   },{threshold:[0,.32]}).observe(stage);
   function showMode(manual=false){
     stage.classList.toggle('manual',manual);
-    const mode=paused?manual?policy.help[0]:'已暂停':'自动漫游';
+    const mode=paused?manual?help()[0]:'已暂停':film?'自动飞行':'自动漫游';
     if($('mode').textContent!==mode)$('mode').textContent=mode;
-    $('toggle').setAttribute('aria-label',paused?'继续漫游':'暂停漫游');
+    $('toggle').setAttribute('aria-label',(paused?'继续':'暂停')+(film?'飞行':'漫游'));
     $('toggle').querySelector('use').setAttribute('href',paused?'#play':'#pause');
   }
   function pause(manual=false){
     paused=true;transition=null;
+    if(film)changed=true;
     showMode(manual);
   }
   function setControl(next,focusExit=false,keyboard=false){
@@ -58,7 +85,8 @@ export async function start(item,dir,showHelp){
     tap=null;
     release.hidden=!next;
     canvas.title=next?'拖动改变视角，按 Esc 退出操控':'点击画面即可操控';
-    canvas.setAttribute('aria-label',next?policy.help.join('。')+'。按 Esc 退出操控。':previewLabel);
+    if(next&&film)enterCinemaManual();
+    canvas.setAttribute('aria-label',next?help().join('。')+'。按 Esc 退出操控。':previewLabel);
     if(next){
       canvas.classList.toggle('keyboard-focus',keyboard);
       canvas.addEventListener('wheel',wheel,{passive:false});
@@ -79,10 +107,26 @@ export async function start(item,dir,showHelp){
     return {position:new T.Vector3(...out.pos),yaw:out.yaw,pitch:out.pitch};
   }
   function follow(u){
+    if(film){
+      film.sample(u*film.duration,camera.aspect,filmPose);
+      cinema.setFilmCamera(camera,filmPose);
+      changed=true;
+      return;
+    }
     const point=sample(u);
     camera.position.copy(point.position);yaw=point.yaw;pitch=point.pitch;
   }
   function resume(reset=false){
+    if(film){
+      if(reset)phase=0;
+      if(controlling)setControl(false);
+      transition=!reset&&!reduced.matches&&manualCinema?{
+        begin:cinema.copyFilm(cinema.filmPose(),filmPose),time:0
+      }:null;
+      manualCinema=null;aerialIntro=null;street=null;
+      paused=false;showMode();changed=true;
+      return;
+    }
     if(reset)phase=0;
     const target=sample(phase);
     if(!reduced.matches)transition={
@@ -95,10 +139,66 @@ export async function start(item,dir,showHelp){
   function pose(next){
     camera.position.fromArray(next.pos);yaw=next.yaw;pitch=next.pitch;changed=true;
   }
+  function manualFov(){return camera.aspect<1?spec.mobileFov:spec.fov}
+  function orbitalView(out=filmTarget){
+    camera.rotation.set(pitch,-yaw,0,'YXZ');
+    camera.fov=manualFov();
+    return cinema.cameraFilmPose(camera,policy.orbitDistance(camera.position.toArray()),out);
+  }
+  function enterCinemaManual(){
+    if(manualCinema)return;
+    cinema.copyFilm(filmTarget,filmPose);
+    const P=filmTarget.position;
+    const r=policy.orbitDistance(P.toArray());
+    const aerial=r>=policy.orbitDistance(spec.keys[0])*.73&&P.y>=spec.controls.target[1]+123;
+    if(aerial){
+      manualCinema='aerial';
+      const begin=cinema.copyFilm(cinema.filmPose(),filmPose);
+      pose(policy.constrain(P.toArray(),0,0));
+      aerialIntro={begin:begin,end:orbitalView(cinema.filmPose()),time:0};
+    }else{
+      manualCinema='street';
+      street={base:cinema.copyFilm(cinema.filmPose(),filmPose),x:0,y:0,zoom:0};
+    }
+    changed=true;
+  }
+  function changeStreet(dx,dy,dz=0,absolute=false){
+    const f=1.75/Math.max(1,canvas.clientHeight);
+    street.x=clamp(absolute?dx:street.x+dx*f,-.66,.66);
+    street.y=clamp(absolute?dy:street.y+dy*f,-.48,.52);
+    street.zoom=clamp(absolute?dz:street.zoom+dz,-.65,.43);
+    changed=true;
+  }
+  function cameraPose(){
+    if(!film){
+      camera.rotation.set(pitch,-yaw,0,'YXZ');
+      camera.updateMatrixWorld(true);
+      return;
+    }
+    if(street){
+      cinema.copyFilm(filmPose,street.base);
+      const p=street;
+      streetTurn.setFromEuler(streetEuler.set(p.y,p.x,0,'YXZ'));
+      filmPose.quaternion.multiply(streetTurn);
+      filmPose.height*=Math.exp(p.zoom);
+    }else if(manualCinema==='aerial'&&!aerialIntro){
+      orbitalView(filmPose);
+    }
+    cinema.setFilmCamera(camera,filmPose);
+  }
+  function settleAerial(){
+    if(!aerialIntro)return;
+    // Fast follow-up input is permitted even inside the short entry animation.
+    const end=aerialIntro.end;
+    pose(policy.constrain(end.position.toArray(),0,0));
+    aerialIntro=null;cameraPose();
+  }
   function bound(){
     pose(policy.constrain(camera.position.toArray(),yaw,pitch));
   }
   function move(side,fwd,rise){
+    if(street){changeStreet(-side*8,-rise*8,-fwd*.05);return}
+    settleAerial();
     if(kind==='look')return;
     if(kind==='orbit'){
       const angular=spec.controls?.angularSpeed??.1;
@@ -118,15 +218,28 @@ export async function start(item,dir,showHelp){
   follow(0);if(reduced.matches)pause();else showMode();
   reduced.addEventListener('change',()=>{if(reduced.matches)pause()});
   const loader=new T.GLTFLoader().setMeshoptDecoder(T.MeshoptDecoder);
-  const {scene:model}=await loader.loadAsync(dir+item.model,e=>{
-    if(e.total)$('status').textContent='正在载入 '+Math.round(e.loaded/e.total*100)+'%';
-  });
+  const [{scene:model},detail]=await Promise.all([
+    loader.loadAsync(dir+item.model,e=>{
+      if(e.total)$('status').textContent='正在载入 '+Math.round(e.loaded/e.total*100)+'%';
+    }),
+    item.detailModel?loader.loadAsync(dir+item.detailModel):null,
+  ]);
+  if(detail)model.add(detail.scene);
   $('status').textContent='准备场景…';
-  await applyLighting(scene,model,item,software,dir,renderer);
+  const dynamic=film?await osakaLive.setupOsakaLive(scene,model,item,data,dir,{mobile,software}):null;
+  if(!film)await applyLighting(scene,model,item,software,dir,renderer);
   scene.add(model);
+  if(dynamic)stage.dataset.traffic=String(dynamic.carCount);
   function draw(){
-    camera.rotation.set(pitch,-yaw,0,'YXZ');
-    renderer.render(scene,camera);
+    cameraPose();
+    if(dynamic)dynamic.update(environmentTime,camera,1-filmPose.perspective);
+    const t=film&&phase*film.duration;
+    if(blurPass&&!paused&&!transition&&!reduced.matches&&!lowQuality&&t>film.hold+.025){
+      const shutter=clamp(data.fpv.shutter??.4,.2,.9)/data.fpv.fps;
+      film.sample(t-shutter,camera.aspect,blurPose);
+      cinema.setFilmCamera(blurCamera,blurPose);
+      blurPass.render(scene,camera,blurCamera);
+    }else renderer.render(scene,camera);
     changed=false;
   }
   let badProgram=false;
@@ -152,8 +265,11 @@ export async function start(item,dir,showHelp){
   document.addEventListener('visibilitychange',()=>{if(document.hidden)setControl(false)});
   window.addEventListener('pagehide',()=>setControl(false));
   $('reset').onclick=()=>{
-    if(reduced.matches){phase=0;follow(0);pause();changed=true}
-    else resume(true);
+    if(reduced.matches){
+      if(controlling)setControl(false);
+      manualCinema=null;aerialIntro=null;street=null;
+      phase=0;environmentTime=0;follow(0);pause();changed=true;
+    }else resume(true);
   };
   canvas.addEventListener('webglcontextlost',e=>{
     e.preventDefault();running=false;setControl(false);
@@ -162,10 +278,7 @@ export async function start(item,dir,showHelp){
     canvas.style.touchAction='auto';
   });
   canvas.addEventListener('webglcontextrestored',()=>location.reload());
-  function syncCamera(){
-    camera.rotation.set(pitch,-yaw,0,'YXZ');
-    camera.updateMatrixWorld(true);
-  }
+  function syncCamera(){cameraPose()}
   function ndc(x,y){
     const r=canvas.getBoundingClientRect();
     return pointer.set(2*(x-r.left)/r.width-1,1-2*(y-r.top)/r.height);
@@ -195,9 +308,10 @@ export async function start(item,dir,showHelp){
   }
   function beginGesture(){
     if(!fingers.size){gesture=null;return}
-    syncCamera();
+    settleAerial();syncCamera();
     const start=touchState(),pos=camera.position.clone();
     gesture={...start,pos,yaw,pitch};
+    if(street){Object.assign(gesture,{streetX:street.x,streetY:street.y,streetZoom:street.zoom});return}
     if(kind==='orbit'){
       gesture.distance=policy.orbitDistance(pos.toArray());
       if(orbitGrab&&start.n===1){
@@ -219,6 +333,12 @@ export async function start(item,dir,showHelp){
     const cur=touchState(),start=gesture;
     if(cur.n!==start.n)return;
     const dx=cur.x-start.x,dy=cur.y-start.y;
+    if(street){
+      const f=1.75/Math.max(1,canvas.clientHeight);
+      const zoom=cur.n===2?Math.log(start.span/cur.span):0;
+      changeStreet(start.streetX+dx*f,start.streetY+dy*f,start.streetZoom+zoom,true);
+      return;
+    }
     if(start.grab&&cur.n===1){
       const oneX=cur.x-start.lastX,oneY=cur.y-start.lastY;
       if(Math.hypot(oneX,oneY)>.18){
@@ -263,7 +383,7 @@ export async function start(item,dir,showHelp){
       }
       return;
     }
-    canvas.focus({preventScroll:true});
+    settleAerial();canvas.focus({preventScroll:true});
     canvas.classList.remove('keyboard-focus');
     canvas.setPointerCapture(e.pointerId);
     const p={x:e.clientX,y:e.clientY,id:e.pointerId};
@@ -276,7 +396,7 @@ export async function start(item,dir,showHelp){
       touchDirty=false;beginGesture();
     }else{
       mouse=p;
-      if(orbitGrab&&e.button===0&&!e.shiftKey)
+      if(orbitGrab&&!street&&e.button===0&&!e.shiftKey)
         mouse.grab=orbitAnchor(p.x,p.y,policy.orbitDistance(camera.position.toArray()));
     }
   };
@@ -301,6 +421,7 @@ export async function start(item,dir,showHelp){
     const dx=x-mouse.x,dy=y-mouse.y;
     if(!(dx||dy))return;
     const alternate=e.shiftKey||e.buttons===2;
+    if(street){changeStreet(dx,dy);mouse.x=x;mouse.y=y;return}
     if(alternate&&kind!=='map'&&kind!=='walk'){mouse.x=x;mouse.y=y;return}
     pause(true);
     const scale=policy.speed/canvas.clientHeight;
@@ -314,7 +435,8 @@ export async function start(item,dir,showHelp){
   function wheel(e){
     if(!controlling||e.ctrlKey||kind==='look')return;
     e.preventDefault();pause(true);
-    move(0,-clamp(e.deltaY*(e.deltaMode?26:1)*.012,-3,3)*policy.speed,0);
+    if(street)changeStreet(0,0,clamp(e.deltaY*(e.deltaMode?20:1)*.0022,-.22,.22));
+    else move(0,-clamp(e.deltaY*(e.deltaMode?26:1)*.012,-3,3)*policy.speed,0);
   }
   // Passive tap recognition. Never capture or cancel a pointer from the
   // preview, never rely on a synthetic click emitted after a touch drag.
@@ -348,13 +470,42 @@ export async function start(item,dir,showHelp){
   window.addEventListener('blur',()=>setControl(false));
   window.addEventListener('keydown',e=>{if(e.key==='Tab')canvas.classList.add('keyboard-focus')});
   const key=(...names)=>Number(names.some(k=>down.has(k)));
-  let last=performance.now();
+  let last=performance.now(),lastDraw=0,frameScore=0,metricTime=0;
   function tick(now){
     if(!running)return;
     requestAnimationFrame(tick);
-    const dt=Math.min(.08,(now-last)/1000);last=now;
+    const raw=(now-last)/1000,dt=Math.min(film ? .22 : .08,Math.max(0,raw));last=now;
     if(!visible||document.hidden||$('dialog').open)return;
-    if(!paused){
+    if(film){
+      if(!reduced.matches&&(!paused||controlling)){
+        environmentTime+=dt;changed=true;
+      }
+      if(!paused&&!lowQuality&&!software&&raw<.45){
+        frameScore+=Number(raw>.045);metricTime+=dt;
+        if(metricTime>3.6){
+          if(frameScore>19){lowQuality=true;resize()}
+          frameScore=0;metricTime=0;
+        }
+      }
+      if(aerialIntro){
+        const intro=aerialIntro;
+        intro.time+=dt;
+        cinema.blendFilm(filmPose,intro.begin,intro.end,cinema.ease(clamp(intro.time/.69,0,1)));
+        if(intro.time>=.69)settleAerial();
+        changed=true;
+      }
+      if(!paused){
+        if(transition){
+          transition.time+=dt;
+          film.sample(phase*film.duration,camera.aspect,filmTarget);
+          cinema.blendFilm(filmPose,transition.begin,filmTarget,cinema.ease(clamp(transition.time/1.05,0,1)));
+          if(transition.time>=1.05)transition=null;
+          changed=true;
+        }else{
+          phase=(phase+dt/film.duration)%1;follow(phase);
+        }
+      }else if(!manualCinema&&changed)follow(phase);
+    }else if(!paused){
       if(transition){
         transition.time+=dt;
         const a=clamp(transition.time/1.4,0,1),t=a*a*(3-2*a),end=sample(phase);
@@ -375,7 +526,7 @@ export async function start(item,dir,showHelp){
       if(kind==='look'){yaw+=side*dt;pitch+=ahead*dt;bound()}
       else move(s*side,s*ahead,s*(key('KeyE')-key('KeyQ')));
     }
-    if(changed)draw();
+    if(changed&&(!film||!mobile||now-lastDraw>=31||paused)){draw();lastDraw=now}
   }
   requestAnimationFrame(tick);
 }
