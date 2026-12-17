@@ -152,5 +152,12 @@
       "width": 576,
       "height": 720
     }
-  ]
+  ],
+  "blendSource": {
+    "filename": "Pantheon-Still.blend",
+    "blender": "5.3.1",
+    "bytes": 22627797,
+    "url": "https://github.com/GVD20/daily-scene-atlas/releases/download/blender-sources-2026-12-17/Pantheon-Blender-Source.zip",
+    "contents": "含圆厅静帧和 144 帧漫游的两份原工程及渲染说明。"
+  }
 }
