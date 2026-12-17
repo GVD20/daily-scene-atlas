@@ -153,6 +153,8 @@ function mountSourceProject(source){
   const scale={GB:1e9,MB:1e6,KB:1e3,B:1}[unit];
   const amount=source.bytes/scale;
   const number=new Intl.NumberFormat('zh-CN',{maximumFractionDigits:amount>=100?0:1});
+  const name=source.variant?source.variant+' Blender 工程':'Blender 源工程';
+  set('sourceProjectTitle',name);
   set('sourceFilename',source.filename);
   set('sourceVersion','Blender '+source.blender);
   set('sourceSize',number.format(amount)+' '+unit+(archive?' · ZIP':''));
@@ -160,7 +162,7 @@ function mountSourceProject(source){
   if(source.contents){set('sourceContents',source.contents);$('sourceContents').hidden=false}
   const download=$('sourceDownload');
   download.href=source.url;
-  download.setAttribute('aria-label','下载 Blender 源工程 '+source.filename+(archive?'（ZIP）':''));
+  download.setAttribute('aria-label','下载'+name+' '+source.filename+(archive?'（ZIP）':''));
   $('source-project').hidden=false;
 }
 const dateLabel=item=>item.created.slice(0,10).replaceAll('-','.');

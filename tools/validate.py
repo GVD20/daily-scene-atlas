@@ -41,7 +41,7 @@ RELEASE_SOURCE=re.compile(
 def blend_source(source):
     check(type(source) is dict,'Blender source descriptor must be an object')
     required={'filename','blender','bytes','url'}
-    check(required<=set(source)<=required|{'contents'},'Blender source needs filename, blender, bytes and url')
+    check(required<=set(source)<=required|{'contents','variant'},'Blender source needs filename, blender, bytes and url')
     name=source['filename']
     def safe_text(value,limit):
         return solid(value) and value==value.strip() and len(value)<=limit and not re.search(r'[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]',value)
@@ -57,6 +57,8 @@ def blend_source(source):
         check(safe_text(source['contents'],240),'Invalid source archive note')
         check(not re.search(r'(?:/workspace/|/home/|/Users/|file://|[A-Za-z]:[/\\])',source['contents']),
               'Source archive note exposes a local path')
+    if 'variant' in source:
+        check(safe_text(source['variant'],24) and 'contents' in source,'Name the source edition and describe its scope')
     if match.group(1)=='zip':check('contents' in source,'Explain what is inside a source ZIP')
     return source
 
