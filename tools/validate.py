@@ -34,6 +34,32 @@ def glb(path,feature=False):
     check(0<tris<=(880000 if feature else 650000) and len(prims)<=150,'Geometry exceeds budget')
     check(n<(20_000_000 if feature else 12_000_000),'GLB exceeds budget')
     return tris,f"{tris:,} tris · {len(prims)} primitives · {len(g.get('images',[]))} maps · {n/1e6:.2f} MB"
+RELEASE_SOURCE=re.compile(
+    r'https://github\.com/GVD20/daily-scene-atlas/releases/download/'
+    r'[A-Za-z0-9][A-Za-z0-9._-]{0,99}/[A-Za-z0-9][A-Za-z0-9._-]{0,179}\.(blend|zip)'
+)
+def blend_source(source):
+    check(type(source) is dict,'Blender source descriptor must be an object')
+    required={'filename','blender','bytes','url'}
+    check(required<=set(source)<=required|{'contents'},'Blender source needs filename, blender, bytes and url')
+    name=source['filename']
+    def safe_text(value,limit):
+        return solid(value) and value==value.strip() and len(value)<=limit and not re.search(r'[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]',value)
+    check(safe_text(name,120) and name.endswith('.blend') and len(name)>6 and not any(c in name for c in ('/',chr(92),':')),
+          'Source filename must be the editable .blend basename')
+    version=source['blender']
+    check(type(version) is str and re.fullmatch(r'[1-9]\d?\.\d{1,2}\.\d{1,3}',version),'Use the tested Blender version, e.g. 5.3.1')
+    check(type(source['bytes']) is int and 0<source['bytes']<2_000_000_000,'Invalid source download size')
+    url=source['url']
+    match=RELEASE_SOURCE.fullmatch(url) if type(url) is str else None
+    check(match,'Source URL must be a versioned release asset of GVD20/daily-scene-atlas')
+    if 'contents' in source:
+        check(safe_text(source['contents'],240),'Invalid source archive note')
+        check(not re.search(r'(?:/workspace/|/home/|/Users/|file://|[A-Za-z]:[/\\])',source['contents']),
+              'Source archive note exposes a local path')
+    if match.group(1)=='zip':check('contents' in source,'Explain what is inside a source ZIP')
+    return source
+
 def sequence(v,n):
     return isinstance(v,list) and len(v)==n and all(isinstance(x,(int,float)) and not isinstance(x,bool) and math.isfinite(x) for x in v)
 def ordered(v,lo,hi,allow_equal=False):
@@ -159,11 +185,13 @@ def clean_bytes(b,path):
             j+=2+length
 
 
-def validate(slug):
+def validate(slug,require_source=False):
     check(re.fullmatch(r'20\d\d-\d\d-\d\d-[a-z0-9]+(?:-[a-z0-9]+)*',slug),'Invalid scene ID')
     folder=SCENES/slug
     check(not folder.is_symlink(),'Symlinked scene')
     item=read(folder/'scene.json')
+    if 'blendSource' in item:blend_source(item['blendSource'])
+    else:check(not require_source,'Missing public Blender source descriptor in '+slug)
     check(all(solid(item[k]) for k in ['name','title','subtitle','text','location','note']),'Missing scene copy')
     check(int(item['number'])>0,'Missing issue number')
     check(item['created'][:10]==slug[:10] and item['created'].endswith('+08:00'),'Expected local creation timestamp +08:00')
@@ -258,6 +286,7 @@ def validate(slug):
 def run():
     arg=argparse.ArgumentParser()
     arg.add_argument('--add',help='Validate and register a new scene')
+    arg.add_argument('--require-sources',action='store_true',help='Require ready release downloads for every scene')
     args=arg.parse_args()
     index=SCENES/'index.json';ids=read(index)
     if args.add and args.add not in ids:ids.insert(0,args.add)
@@ -271,7 +300,7 @@ def run():
         same={s for s in ids if s[:10]==d}
         check(len(same)<=1 or same in allowed_pairs,'Only the original launch and requested bar special can share a date')
     check(set(ids)=={d.name for d in SCENES.iterdir() if d.is_dir()},'Index/folder mismatch')
-    numbers=[validate(s) for s in ids]
+    numbers=[validate(s,args.require_sources or s==args.add) for s in ids]
     check(len(set(numbers))==len(ids) and numbers==sorted(numbers,reverse=True),'Duplicate/out-of-order issue numbers')
     if args.add:index.write_text(json.dumps(ids,indent=2)+'\n',encoding='utf-8')
     print('OK:',len(ids),'scene(s)')

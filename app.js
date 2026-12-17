@@ -145,6 +145,24 @@ function mountFilms(videos,dir){
   }
   document.addEventListener('visibilitychange',()=>{if(document.hidden)for(const v of mediaPlayers)v.pause()});
 }
+const releaseSource=/^https:\/\/github\.com\/GVD20\/daily-scene-atlas\/releases\/download\/[a-zA-Z0-9][a-zA-Z0-9._-]*\/[a-zA-Z0-9][a-zA-Z0-9._-]*\.(?:blend|zip)$/;
+function mountSourceProject(source){
+  if(!source||!releaseSource.test(source.url)||!Number.isSafeInteger(source.bytes)||source.bytes<=0)return;
+  const archive=source.url.endsWith('.zip');
+  const unit=source.bytes>=1e9?'GB':source.bytes>=1e6?'MB':source.bytes>=1e3?'KB':'B';
+  const scale={GB:1e9,MB:1e6,KB:1e3,B:1}[unit];
+  const amount=source.bytes/scale;
+  const number=new Intl.NumberFormat('zh-CN',{maximumFractionDigits:amount>=100?0:1});
+  set('sourceFilename',source.filename);
+  set('sourceVersion','Blender '+source.blender);
+  set('sourceSize',number.format(amount)+' '+unit+(archive?' · ZIP':''));
+  $('sourceSize').title=source.bytes.toLocaleString('zh-CN')+' 字节';
+  if(source.contents){set('sourceContents',source.contents);$('sourceContents').hidden=false}
+  const download=$('sourceDownload');
+  download.href=source.url;
+  download.setAttribute('aria-label','下载 Blender 源工程 '+source.filename+(archive?'（ZIP）':''));
+  $('source-project').hidden=false;
+}
 const dateLabel=item=>item.created.slice(0,10).replaceAll('-','.');
 function mountStage(item,dir){
   const stage=$('stage'),world=$('world');
@@ -195,6 +213,7 @@ async function mount(){
   const day=tag('time',dateLabel(item));day.dateTime=item.created;$('date').replaceChildren(day);
   set('created','创建于 '+dateLabel(item)+' '+item.created.slice(11,16)+' (UTC+8)');$('created').dateTime=item.created;
   if(item.reading){$('reading').hidden=false;$('reading').append(link(item.reading.text,item.reading.url))}
+  mountSourceProject(item.blendSource);
   mountFilms(item.videos??[],dir);mountAlbum('images',item.stills,dir,$('prints'));set('imageCount',item.stills.length+' 幅');
   const posters=item.posters??[];
   chapter('posters',posters.length>0);
@@ -210,7 +229,7 @@ async function mount(){
       $('next-exhibit').append(tag('span','下一件'),tag('b',s.name),icon('right'));
     }).catch(()=>{});
   }
-  if(/^#(?:theatre|notes|films|images|posters|sources)$/.test(location.hash)){
+  if(/^#(?:theatre|source-project|notes|films|images|posters|sources)$/.test(location.hash)){
     const target=$(location.hash.slice(1));
     if(!target.hidden)requestAnimationFrame(()=>target.scrollIntoView());
   }
