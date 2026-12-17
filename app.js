@@ -147,7 +147,7 @@ function mountFilms(videos,dir){
 }
 const releaseSource=/^https:\/\/github\.com\/GVD20\/daily-scene-atlas\/releases\/download\/[a-zA-Z0-9][a-zA-Z0-9._-]*\/[a-zA-Z0-9][a-zA-Z0-9._-]*\.(?:blend|zip)$/;
 function mountSourceProject(source){
-  if(!source||!releaseSource.test(source.url)||!Number.isSafeInteger(source.bytes)||source.bytes<=0)return;
+  if(!source||typeof source.url!=='string'||!releaseSource.test(source.url)||!Number.isSafeInteger(source.bytes)||source.bytes<=0)return;
   const archive=source.url.endsWith('.zip');
   const unit=source.bytes>=1e9?'GB':source.bytes>=1e6?'MB':source.bytes>=1e3?'KB':'B';
   const scale={GB:1e9,MB:1e6,KB:1e3,B:1}[unit];

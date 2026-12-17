@@ -146,5 +146,13 @@
       "width": 1280,
       "height": 720
     }
-  ]
+  ],
+  "blendSource": {
+    "filename": "osaka-shinsekai-web.blend",
+    "blender": "5.3.1",
+    "bytes": 27754928,
+    "url": "https://github.com/GVD20/daily-scene-atlas/releases/download/blender-sources-2026-12-17/osaka-shinsekai-web.blend",
+    "variant": "网页展厅版",
+    "contents": "含网页展厅的模型、材质、灯光与透视镜头。不含离线 HDR、移轴或原 FPV 短片的工程，也不含网页实时车流。"
+  }
 }
