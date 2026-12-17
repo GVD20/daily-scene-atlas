@@ -105,5 +105,12 @@
         31
       ]
     ]
+  },
+  "blendSource": {
+    "filename": "Cloud-Sea-Observatory.blend",
+    "blender": "5.3.1",
+    "bytes": 2279789,
+    "url": "https://github.com/GVD20/daily-scene-atlas/releases/download/blender-sources-2026-12-17/Cloud-Sea-Observatory.blend",
+    "contents": "内置两组原静帧机位，可切换场景直接用 Cycles 渲染；无需额外素材。"
   }
 }

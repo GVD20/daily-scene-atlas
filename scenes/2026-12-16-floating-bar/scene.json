@@ -307,5 +307,12 @@
       "height": 2400
     }
   ],
-  "posterPDF": "poster-menu.pdf"
+  "posterPDF": "poster-menu.pdf",
+  "blendSource": {
+    "filename": "The-Last-Signal.blend",
+    "blender": "5.3.1",
+    "bytes": 172928481,
+    "url": "https://github.com/GVD20/daily-scene-atlas/releases/download/blender-sources-2026-12-17/The-Last-Signal-source.zip",
+    "contents": "含 12 组原静帧，可直接用 Cycles 渲染；另附短片渲染工具和说明。"
+  }
 }
