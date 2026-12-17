@@ -4,7 +4,7 @@ Run on a packed source in a disposable background process; never save the .blend
 The room, working machine and story details keep true meshes. Cycles bakes real
 diffuse colour, direct light, indirect bounce and emission, not camera photos.
 """
-import argparse,ctypes as ct,json,math,re,sys,zlib
+import argparse,ctypes as ct,json,math,re,struct,sys,zlib
 from pathlib import Path
 import bpy,bmesh
 import numpy as np
@@ -16,10 +16,10 @@ cli.add_argument('--samples',type=int,default=9)
 cli.add_argument('--threads',type=int,default=2)
 cli.add_argument('--exposure-offset',type=float,default=0)
 cli.add_argument('--oidn',type=Path,help='Open Image Denoise 2.x shared library, for filtering linear HDR light maps')
-cli.add_argument('--print-size',type=int,default=2048,help='Separate atlas for authored ink, never denoise the print colour')
+cli.add_argument('--print-size',type=int,default=384,help='Small irradiance atlas for the original UV-mapped print artwork')
 args=cli.parse_args(sys.argv[sys.argv.index('--')+1:])
 assert 128<=args.size<=2048 and 1<=args.samples<=48 and 1<=args.threads<=4
-assert -2<=args.exposure_offset<=2 and 512<=args.print_size<=3072
+assert -2<=args.exposure_offset<=2 and 128<=args.print_size<=768
 out=args.out.resolve();out.mkdir(parents=True,exist_ok=True)
 context=bpy.context;scene=context.scene
 scene.render.engine='CYCLES';scene.cycles.device='CPU';scene.cycles.samples=args.samples
@@ -250,17 +250,14 @@ def bake_group(obj,name,size):
     def pixels():
         rgba=np.empty((size,size,4),dtype=np.float32);image.pixels.foreach_get(rgba.reshape(-1));return rgba
     if name=='prints':
-        # High-contrast source ink is deliberately not denoised. Only its
-        # genuinely sampled direct/indirect light is filtered before the multiply.
-        render('DIFFUSE',{'COLOR'});albedo=pixels()
+        # The original UV and full-size authored ink are kept independently.
+        # Only survey the diffuse irradiance on a small offline atlas.
         render('DIFFUSE',{'DIRECT','INDIRECT'});light=pixels()
-        albedo[:,:,:3]*=denoise(light) if denoise else light[:,:,:3]
-        image.pixels.foreach_set(albedo.reshape(-1));image.update()
-    else:
-        render('COMBINED',bake_pass)
-        if denoise:
-            rgba=pixels();rgba[:,:,:3]=denoise(rgba)
-            image.pixels.foreach_set(rgba.reshape(-1));image.update()
+        return denoise(light) if denoise else light[:,:,:3]
+    render('COMBINED',bake_pass)
+    if denoise:
+        rgba=pixels();rgba[:,:,:3]=denoise(rgba)
+        image.pixels.foreach_set(rgba.reshape(-1));image.update()
     path=out/f'baked-{name}.jpg';image.save_render(str(path),scene=scene)
     assert path.stat().st_size>500,name
     return path
@@ -287,6 +284,43 @@ def assign(o,m,name):
     return o
 
 assets=[]
+print_light={}
+if 'prints' in batched:
+    obj=batched.pop('prints');me=obj.data
+    h,w=maps['prints'].shape[:2]
+    baked=me.uv_layers['AtlasBakeUV'];samples={}
+    for face in me.polygons:
+        uv=sum((baked.uv[i].vector for i in face.loop_indices),baked.uv[face.loop_indices[0]].vector*0)/len(face.loop_indices)
+        pix=maps['prints'][int(np.clip(round(uv.y*(h-1)),0,h-1)),int(np.clip(round(uv.x*(w-1)),0,w-1))]
+        if all(np.isfinite(pix)) and np.max(pix)>.001:
+            samples.setdefault(face.material_index,[]).append(pix.tolist())
+    slots=sorted({f.material_index for f in me.polygons})
+    for i in slots:
+        source=me.materials[i]
+        original=next(n.image for n in source.node_tree.nodes if n.type=='TEX_IMAGE' and n.image)
+        key=source.name.removeprefix('Print • ')
+        m=bpy.data.materials.new('Borrowed Eight ink '+key);m.use_nodes=True
+        nodes=m.node_tree.nodes;links=m.node_tree.links
+        tex=nodes.new('ShaderNodeTexImage');tex.image=original.copy();tex.image.name='Author ink '+key
+        w,h=tex.image.size
+        maximum=1300 if key in {'ledger','relay-board','ticket'} else 920
+        if max(w,h)>maximum:tex.image.scale(max(1,round(w*maximum/max(w,h))),max(1,round(h*maximum/max(w,h))))
+        shader=nodes.new('ShaderNodeBackground')
+        links.new(tex.outputs[0],shader.inputs[0]);links.new(shader.outputs[0],nodes['Material Output'].inputs[0])
+        me.materials[i]=m
+        # Per-material light preserves the legibility of handwritten ink
+        # without baking it into a noisy atlas. The broad shading remains
+        # consistent with the authored lights. Cap the light lift for glTF.
+        measured=np.median(samples.get(i,[(.56,.56,.56)]),axis=0)
+        print_light[m.name]=[float(x) for x in np.clip(measured**.55,.29,1.)]+[1.]
+        print('Ink',key,len(samples.get(i,[])),'measured fragments:',print_light[m.name],flush=True)
+    for u in list(me.uv_layers):
+        if u.name!='AtlasSourceUV':me.uv_layers.remove(u)
+    me.uv_layers.active_index=0;me.uv_layers[0].active_render=True
+    for attr in list(me.attributes):
+        if attr.name in tech_names:me.attributes.remove(attr)
+    obj.name='Borrowed Eight original ink';me.name=obj.name
+    assets.append(obj)
 for name,obj in batched.items():
     m=bpy.data.materials.new('Cycles Combined '+name);m.use_nodes=True
     nodes=m.node_tree.nodes;links=m.node_tree.links
@@ -313,6 +347,20 @@ assert 0<total<=620000
 select(assets)
 assert 'FINISHED' in bpy.ops.export_scene.gltf(filepath=str(out/'scene.glb'),export_format='GLB',use_selection=True,
     export_yup=True,export_animations=False,export_cameras=False,export_lights=False,export_extras=False,export_image_format='JPEG')
+if print_light:
+    path=out/'scene.glb';blob=path.read_bytes();header=struct.unpack_from('<4sII',blob)
+    assert header[:2]==(b'glTF',2)
+    size,kind=struct.unpack_from('<I4s',blob,12);assert kind==b'JSON'
+    data=json.loads(blob[20:20+size]);matched=set()
+    for m in data['materials']:
+        if m.get('name') not in print_light:continue
+        m.setdefault('pbrMetallicRoughness',{})['baseColorFactor']=print_light[m['name']]
+        matched.add(m['name'])
+    assert matched==set(print_light),'Every printed material must be transferred'
+    chunk=json.dumps(data,ensure_ascii=False,separators=(',',':')).encode()
+    chunk+=b' '*((-len(chunk))%4);binary=blob[20+size:]
+    path.write_bytes(struct.pack('<4sIII4s',b'glTF',2,20+len(chunk)+len(binary),len(chunk),b'JSON')+chunk+binary)
 (out/'bake-report.json').write_text(json.dumps(dict(samples=args.samples,triangles=total,filtered_lightmaps=bool(denoise),
+    original_ink_materials=len(print_light),
     groups={name:{'triangles':tri(o),'receivers':len(source_groups[name])} for name,o in batched.items()},
     optics=[kind for kind,objs in lenses.items() if objs]),indent=2)+'\n')
