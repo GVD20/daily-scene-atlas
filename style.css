@@ -93,8 +93,19 @@ body:has(.immersive),body:has(dialog[open]){overflow:hidden}
 #chapters a{display:inline-flex;align-items:center;gap:5px;min-height:49px;text-decoration:none;font-size:14px;white-space:nowrap}
 #chapters a:hover{color:var(--red)}
 #chapters svg{width:15px;height:15px;color:var(--muted)}
-#theatre,#films,#images,#posters,#sources{scroll-margin-top:clamp(70px,10vh,105px)}
+#theatre,#story,#films,#images,#posters,#sources{scroll-margin-top:clamp(70px,10vh,105px)}
 #works{scroll-margin-top:16px}
+/* An optional reading leaf; ordinary scenes don't reserve any space. */
+.story-leaf{display:grid;grid-template-columns:minmax(150px,.55fr) minmax(0,1.45fr);gap:clamp(22px,5vw,76px);padding:clamp(30px,6vw,88px) clamp(24px,6.4vw,100px);margin-top:clamp(29px,5vw,70px);background:var(--panel);border-block:1px solid var(--line)}
+.story-heading h2{font:650 clamp(33px,4.9vw,71px)/1.1 var(--serif);letter-spacing:-.05em;overflow-wrap:anywhere;text-wrap:balance;margin-top:15px}
+.story-prose{max-width:68ch;font:400 clamp(16px,1.43vw,21px)/1.85 var(--serif);color:var(--ink);overflow-wrap:anywhere}
+.story-prose p{white-space:pre-line}
+.story-prose p+p{margin-top:1.12em}
+@media(max-width:830px){
+ .story-leaf{grid-template-columns:1fr;gap:22px;padding:28px clamp(17px,6vw,39px)}
+ .story-heading h2{margin-top:11px}
+ .story-prose{line-height:1.8}
+}
 .reading-block{padding-block:var(--space);display:grid;grid-template-columns:minmax(138px,.4fr) minmax(0,1.6fr);gap:6%;align-items:start}
 .reading-block .overline{margin-top:12px}
 .reading-block>div{max-width:70ch}

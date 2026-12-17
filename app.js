@@ -119,6 +119,13 @@ function mountAlbum(group,entries,dir,container){
 function chapter(id,enable){
   $(id).hidden=!enable;$('chapters').querySelector('a[href="#'+id+'"]').hidden=!enable;
 }
+function mountStory(story){
+  const hasStory=typeof story?.title==='string'&&Array.isArray(story.paragraphs)&&story.paragraphs.length>0;
+  chapter('story',hasStory);
+  if(!hasStory)return;
+  set('story-title',story.title);
+  $('story-prose').replaceChildren(...story.paragraphs.map(text=>tag('p',text)));
+}
 function mountFilms(videos,dir){
   chapter('films',videos.length>0);
   if(!videos.length)return;
@@ -215,6 +222,7 @@ async function mount(){
   const day=tag('time',dateLabel(item));day.dateTime=item.created;$('date').replaceChildren(day);
   if(item.reading){$('reading').hidden=false;$('reading').append(link(item.reading.text,item.reading.url))}
   mountSourceProject(item.blendSource);
+  mountStory(item.story);
   mountFilms(item.videos??[],dir);mountAlbum('images',item.stills,dir,$('prints'));set('imageCount',item.stills.length+' 幅');
   const posters=item.posters??[];
   chapter('posters',posters.length>0);
@@ -230,7 +238,7 @@ async function mount(){
       $('next-exhibit').append(tag('span','下一件'),tag('b',s.name),icon('right'));
     }).catch(()=>{});
   }
-  if(/^#(?:theatre|source-project|notes|films|images|posters|sources)$/.test(location.hash)){
+  if(/^#(?:theatre|source-project|story|notes|films|images|posters|sources)$/.test(location.hash)){
     const target=$(location.hash.slice(1));
     if(!target.hidden)requestAnimationFrame(()=>target.scrollIntoView());
   }

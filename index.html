@@ -36,6 +36,7 @@
     <symbol id="film-icon" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4m10 0h4M3 15h4m10 0h4"/></symbol>
     <symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
     <symbol id="source-file" viewBox="0 0 24 24"><path d="M6 2.5h7.5l4.5 4.7v14.3H6zm7.4 0v5.2H18M9 12h6m-6 3.5h6"/></symbol>
+    <symbol id="story-icon" viewBox="0 0 24 24"><rect x="4.5" y="3.5" width="15" height="17" rx="1.6"/><path d="M8 8h8M8 12h8M8 16h4"/></symbol>
     <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></symbol>
   </svg>
   <a class="skip" href="#main">跳到内容</a>
@@ -91,8 +92,17 @@
         </div>
       </section>
       <div class="shell exhibit-subrail"><nav id="chapters" aria-label="展品内容">
-        <a href="#theatre"><svg aria-hidden="true"><use href="#cube"/></svg>展厅</a><a href="#films" hidden><svg aria-hidden="true"><use href="#film-icon"/></svg>短片</a><a href="#images"><svg aria-hidden="true"><use href="#gallery-icon"/></svg>渲染</a><a href="#posters" hidden><svg aria-hidden="true"><use href="#stack"/></svg>海报</a><a href="#sources" hidden><svg aria-hidden="true"><use href="#book"/></svg>参考</a>
+        <a href="#theatre"><svg aria-hidden="true"><use href="#cube"/></svg>展厅</a><a href="#story" hidden><svg aria-hidden="true"><use href="#story-icon"/></svg>故事</a><a href="#films" hidden><svg aria-hidden="true"><use href="#film-icon"/></svg>短片</a><a href="#images"><svg aria-hidden="true"><use href="#gallery-icon"/></svg>渲染</a><a href="#posters" hidden><svg aria-hidden="true"><use href="#stack"/></svg>海报</a><a href="#sources" hidden><svg aria-hidden="true"><use href="#book"/></svg>参考</a>
       </nav></div>
+      <section id="story" class="shell" aria-labelledby="story-title" hidden>
+        <div class="story-leaf">
+          <header class="story-heading">
+            <p class="overline"><span class="rail-dash"></span>短篇故事</p>
+            <h2 id="story-title"></h2>
+          </header>
+          <div id="story-prose" class="story-prose"></div>
+        </div>
+      </section>
       <section id="notes" class="shell reading-block" aria-labelledby="subtitle"><p class="overline"><span class="rail-dash"></span>创作札记</p><div><h2 id="subtitle"></h2><p id="note"></p></div></section>
       <section id="films" class="shell media-section" aria-labelledby="film-title" hidden><header class="section-head"><h2 id="film-title">短片</h2><span class="catalogue" lang="en">Motion</span></header><div id="players"></div></section>
       <section id="images" class="shell media-section" aria-labelledby="image-title"><header class="section-head"><h2 id="image-title">渲染与白模</h2><span id="imageCount" class="catalogue"></span></header><div id="prints" class="masonry"></div></section>

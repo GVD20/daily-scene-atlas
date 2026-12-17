@@ -62,6 +62,16 @@ def blend_source(source):
     if match.group(1)=='zip':check('contents' in source,'Explain what is inside a source ZIP')
     return source
 
+def scene_story(story):
+    check(type(story) is dict and set(story)=={'title','paragraphs'},'Story needs a title and paragraphs')
+    title=story['title']
+    ps=story['paragraphs']
+    check(solid(title) and title==title.strip() and len(title)<=96 and not any(c in title for c in ('\n','\r')),
+          'Invalid story title')
+    check(type(ps) is list and 1<=len(ps)<=24 and all(solid(p) and p==p.strip() and len(p)<=1600 for p in ps),
+          'Story paragraphs must be nonempty plain text')
+    check(sum(map(len,ps))<=12000,'Story exceeds text budget')
+
 def sequence(v,n):
     return isinstance(v,list) and len(v)==n and all(isinstance(x,(int,float)) and not isinstance(x,bool) and math.isfinite(x) for x in v)
 def ordered(v,lo,hi,allow_equal=False):
@@ -192,6 +202,7 @@ def validate(slug,require_source=False):
     folder=SCENES/slug
     check(not folder.is_symlink(),'Symlinked scene')
     item=read(folder/'scene.json')
+    if 'story' in item:scene_story(item['story'])
     if 'blendSource' in item:blend_source(item['blendSource'])
     else:check(not require_source,'Missing public Blender source descriptor in '+slug)
     check(all(solid(item[k]) for k in ['name','title','subtitle','text','location','note']),'Missing scene copy')
