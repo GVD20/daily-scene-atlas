@@ -124,6 +124,16 @@ blender -b "$SOURCE" --disable-autoexec -t 2 --python-exit-code 42 \
 - 可选 `videos` 每条写 `file,poster,label,description,width,height`。优先 H.264/MP4（有单独授权才公开发布）和 Fast Start，贴做好的本期海报。只有访客点播放才设置媒体地址并交给系统播放器（controls、playsinline、preload="none"）；滚过海报、滑动或点击 3D 展厅都不载入影片。播放离屏即暂停，不自动恢复。图像在重新编码时去除 EXIF、XMP、ICC、评论和源文件标记，内嵌 JPEG 同样核对；影片移除无关容器标签后再发布。单一影片低于 64 MB、总影片低于 112 MB；独立于场景静态资产预算。首发不以影片是否完成为前提。
 - 展览海报独立于用于 3D 和短片的封面 `poster` 字段。可选 `posters` 列表每面写 `file,preview?,label,alt,width,height`；列表先载入相同画幅的可选预览图，灯箱只在打开相应页时请求大图。可选 `posterPDF` 指向已核对的完整 PDF，仅由读者点链接打开。参考/渲染/海报均支持点击放大，Esc、返回或关闭能恢复原控件焦点。同一媒体组的方向键和触摸横划只翻本组。预览图单张低于 450 kB，海报包低于 22 MB，去除作者设备/本地路径、EXIF/GPS、XMP 和多余 PDF 标签，不发布私有图。
 
+**《借来的八》网页转移**：以封存的原始场景为输入。技法保留踏板、继电器、票根和灯位等真实网格，用分组 UV 图集保留材质颜色、漫反射照明和低强度发光。机械细节不从静帧投影，不放浏览器不能呈现的表面模拟。原工程的玻璃继续参与烘焙，网页改用轻量透明材质；离线光泽、雾体与镜头效果留在 Cycles 静帧。复核窗口外的空间、车票、灯的明灭顺序与至少一个近机位。禁止把创作草稿、源文件、贴图中间件或验证报告复制进网页树。
+
+~~~sh
+OPENBLAS_NUM_THREADS=1 blender -b "$SOURCE" --disable-autoexec -t 2 --python-exit-code 42 \
+  -P tools/bake-reboot-lab.py -- "$WORK" --size 1536 --samples 9 --threads 2
+"$DEPS/node_modules/.bin/gltf-transform" meshopt "$WORK/scene.glb" "$WORK/web-packed.glb" \
+  --quantization-volume mesh --quantize-position 16 --quantize-texcoord 15
+python3 tools/strip-glb-image-metadata.py "$WORK/web-packed.glb" "$WORK/web.glb"
+~~~
+
 **仅更新引擎时**：Node 24，外部构建目录内固定版本，检查并同步 MIT 声明。
 
 ```sh
