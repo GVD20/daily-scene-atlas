@@ -4,7 +4,7 @@ Run on a packed source in a disposable background process; never save the .blend
 The room, working machine and story details keep true meshes. Cycles bakes real
 diffuse colour, direct light, indirect bounce and emission, not camera photos.
 """
-import argparse,json,math,re,sys,zlib
+import argparse,ctypes as ct,json,math,re,sys,zlib
 from pathlib import Path
 import bpy,bmesh
 import numpy as np
@@ -15,14 +15,17 @@ cli.add_argument('--size',type=int,default=1536,help='Nominal atlas size; hero g
 cli.add_argument('--samples',type=int,default=9)
 cli.add_argument('--threads',type=int,default=2)
 cli.add_argument('--exposure-offset',type=float,default=0)
+cli.add_argument('--oidn',type=Path,help='Open Image Denoise 2.x shared library, for filtering linear HDR light maps')
+cli.add_argument('--print-size',type=int,default=2048,help='Separate atlas for authored ink, never denoise the print colour')
 args=cli.parse_args(sys.argv[sys.argv.index('--')+1:])
 assert 128<=args.size<=2048 and 1<=args.samples<=48 and 1<=args.threads<=4
-assert -2<=args.exposure_offset<=2
+assert -2<=args.exposure_offset<=2 and 512<=args.print_size<=3072
 out=args.out.resolve();out.mkdir(parents=True,exist_ok=True)
 context=bpy.context;scene=context.scene
 scene.render.engine='CYCLES';scene.cycles.device='CPU';scene.cycles.samples=args.samples
 scene.cycles.max_bounces=5;scene.cycles.diffuse_bounces=3;scene.cycles.glossy_bounces=2
 scene.cycles.use_denoising=False;scene.cycles.use_adaptive_sampling=False
+scene.cycles.sample_clamp_indirect=3.5
 scene.render.threads_mode='FIXED';scene.render.threads=args.threads
 scene.render.bake.target='IMAGE_TEXTURES';scene.render.bake.margin_type='EXTEND'
 scene.render.image_settings.file_format='JPEG';scene.render.image_settings.quality=92
@@ -34,9 +37,55 @@ layout={
     'evidence':(99_000,1.18),
     'furniture':(100_000,.85),
     'river':(81_000,.74),
+    'prints':(36_000,1.0),
 }
 tech_names={'AtlasLocal','AtlasGenerated','AtlasRandom'}
 bake_pass={'COLOR','DIFFUSE','DIRECT','INDIRECT','EMIT'}
+
+class LightmapDenoise:
+    # Open Image Denoise 2.x C API; use the CPU so NumPy memory is accessible.
+    # https://www.openimagedenoise.org/documentation.html
+    def __init__(self,path,threads):
+        lib=ct.CDLL(str(path));p=ct.c_void_p;c=ct.c_char_p;i=ct.c_int;z=ct.c_size_t
+        def bind(name,result,*arguments):
+            f=getattr(lib,'oidn'+name);f.restype=result;f.argtypes=arguments;return f
+        self.create=bind('NewFilter',p,p,c)
+        self.set_image=bind('SetSharedFilterImage',None,p,c,p,i,z,z,z,z,z)
+        self.set_bool=bind('SetFilterBool',None,p,c,ct.c_bool)
+        self.commit=bind('CommitFilter',None,p)
+        self.execute=bind('ExecuteFilter',None,p)
+        self.error=bind('GetDeviceError',i,p,ct.POINTER(c))
+        self.release_filter=bind('ReleaseFilter',None,p)
+        self.release_device=bind('ReleaseDevice',None,p)
+        self.device=bind('NewDevice',p,i)(1)  # OIDN_DEVICE_TYPE_CPU
+        if not self.device:self.check()
+        bind('SetDeviceInt',None,p,c,i)(self.device,b'numThreads',threads)
+        bind('CommitDevice',None,p)(self.device)
+        self.check()
+    def check(self):
+        error=ct.c_char_p()
+        if self.error(self.device,ct.byref(error)):
+            raise RuntimeError('OIDN: '+(error.value or b'unknown error').decode(errors='replace'))
+    def __call__(self,rgba):
+        h,w=rgba.shape[:2]
+        rgb=np.require(np.nan_to_num(rgba[:,:,:3],nan=0.,posinf=12.,neginf=0.),dtype=np.float32,requirements='C')
+        np.maximum(rgb,0,out=rgb)
+        out=np.empty_like(rgb)
+        f=self.create(self.device,b'RT')
+        if not f:self.check()
+        try:
+            for name,data in [(b'color',rgb),(b'output',out)]:
+                self.set_image(f,name,data.ctypes.data,3,w,h,0,0,0)  # OIDN_FORMAT_FLOAT3
+            self.set_bool(f,b'hdr',True)
+            self.commit(f);self.execute(f);self.check()
+        finally:self.release_filter(f)
+        return np.maximum(out,0)
+    def close(self):self.release_device(self.device)
+
+native_oidn=Path(bpy.app.binary_path).parent/'lib/libOpenImageDenoise.so'
+oidn_path=args.oidn or (native_oidn if native_oidn.is_file() else None)
+denoise=LightmapDenoise(oidn_path,args.threads) if oidn_path else None
+
 match=lambda phrase,name: re.search(phrase,name,re.I) is not None
 
 def label(o):
@@ -101,6 +150,9 @@ def shader_coords(m):
     source_uv=None
     for n in list(tree.nodes):
         if n.type=='TEX_COORD':
+            if n.outputs['UV'].is_linked:
+                if source_uv is None:source_uv=tree.nodes.new('ShaderNodeUVMap');source_uv.uv_map='AtlasSourceUV'
+                redirect(n.outputs['UV'],source_uv.outputs[0])
             if n.outputs['Generated'].is_linked:redirect(n.outputs['Generated'],attr('AtlasGenerated'))
             if n.outputs['Object'].is_linked and not n.object:redirect(n.outputs['Object'],attr('AtlasLocal'))
         if n.type=='OBJECT_INFO' and n.outputs['Random'].is_linked:
@@ -142,20 +194,21 @@ for o in sorted(source,key=lambda x:x.name):
     if not data or not len(data.polygons):
         if data:bpy.data.meshes.remove(data)
         continue
+    data.validate(verbose=False,clean_customdata=False);data.update()
     if not data.materials:data.materials.append(neutral)
     for i,m in enumerate(data.materials):
         if not m:data.materials[i]=neutral
-    flags=[optics(m) for m in data.materials];parts={}
+    flags=[(optics(m),'prints' if m.name.startswith('Print • ') else bucket) for m in data.materials];parts={}
     for f in data.polygons:parts.setdefault(flags[f.material_index],set()).add(f.index)
-    for flag,ids in parts.items():
+    for (flag,job),ids in parts.items():
         if flag=='omit':continue
         me=data if len(parts)==1 else data.copy()
         keep_faces(me,ids)
         obj=bpy.data.objects.new(o.name+' receiver',me);working.objects.link(obj);obj.matrix_world=o.matrix_world.copy()
         if flag:lenses[flag].append(obj)
         else:
-            groups[bucket].append(copy_coords(obj,o))
-            source_groups.setdefault(bucket,[]).append(o.name)
+            groups[job].append(copy_coords(obj,o))
+            source_groups.setdefault(job,[]).append(o.name)
     if not data.users:bpy.data.meshes.remove(data)
 # The original source remains intact on disk. Leave its illumination and
 # world active; only the source meshes and any source-only volumes are hidden.
@@ -191,8 +244,23 @@ def bake_group(obj,name,size):
     for m in set(obj.data.materials):
         node=m.node_tree.nodes.new('ShaderNodeTexImage');node.image=image;m.node_tree.nodes.active=node
     print('BAKE',name,tri(obj),'triangles at',size,args.samples,'spp',flush=True)
-    result=bpy.ops.object.bake(type='COMBINED',pass_filter=bake_pass,target='IMAGE_TEXTURES',use_clear=True,uv_layer=uv_name,margin=margin)
-    assert 'FINISHED' in result,name
+    def render(mode,passes):
+        assert 'FINISHED' in bpy.ops.object.bake(type=mode,pass_filter=passes,target='IMAGE_TEXTURES',
+            use_clear=True,uv_layer=uv_name,margin=margin)
+    def pixels():
+        rgba=np.empty((size,size,4),dtype=np.float32);image.pixels.foreach_get(rgba.reshape(-1));return rgba
+    if name=='prints':
+        # High-contrast source ink is deliberately not denoised. Only its
+        # genuinely sampled direct/indirect light is filtered before the multiply.
+        render('DIFFUSE',{'COLOR'});albedo=pixels()
+        render('DIFFUSE',{'DIRECT','INDIRECT'});light=pixels()
+        albedo[:,:,:3]*=denoise(light) if denoise else light[:,:,:3]
+        image.pixels.foreach_set(albedo.reshape(-1));image.update()
+    else:
+        render('COMBINED',bake_pass)
+        if denoise:
+            rgba=pixels();rgba[:,:,:3]=denoise(rgba)
+            image.pixels.foreach_set(rgba.reshape(-1));image.update()
     path=out/f'baked-{name}.jpg';image.save_render(str(path),scene=scene)
     assert path.stat().st_size>500,name
     return path
@@ -200,13 +268,14 @@ def bake_group(obj,name,size):
 batched={}
 for name,objs in groups.items():
     if not objs:continue
-    o=merge(objs);reduce(o,layout[name][0]);batched[name]=o
+    o=merge(objs);reduce(o,layout[name][0]);o.data.validate(verbose=False,clean_customdata=False);o.data.update();batched[name]=o
 # Keep physically authored glass present during the original direct/indirect bounce;
 # replace it by lightweight alpha only after sampling all the opaque groups.
 maps={}
 for name,obj in batched.items():
-    size=max(128,min(2560,round(args.size*layout[name][1]/64)*64))
+    size=args.print_size if name=='prints' else max(128,min(2560,round(args.size*layout[name][1]/64)*64))
     maps[name]=bake_group(obj,name,size)
+if denoise:denoise.close()
 
 def assign(o,m,name):
     mesh=o.data
@@ -236,7 +305,7 @@ for kind,objects in lenses.items():
     m.surface_render_method='BLENDED';shader=m.node_tree.nodes.get('Principled BSDF')
     shader.inputs['Base Color'].default_value=(.62,.78,.89,1)
     shader.inputs['Roughness'].default_value=.25
-    shader.inputs['Alpha'].default_value=.14 if kind=='window' else .24
+    shader.inputs['Alpha'].default_value=.12 if kind=='window' else .18
     shader.inputs['Metallic'].default_value=.12
     assets.append(assign(obj,m,'Borrowed Eight glass '+kind))
 total=sum(map(tri,assets))
@@ -244,6 +313,6 @@ assert 0<total<=620000
 select(assets)
 assert 'FINISHED' in bpy.ops.export_scene.gltf(filepath=str(out/'scene.glb'),export_format='GLB',use_selection=True,
     export_yup=True,export_animations=False,export_cameras=False,export_lights=False,export_extras=False,export_image_format='JPEG')
-(out/'bake-report.json').write_text(json.dumps(dict(samples=args.samples,triangles=total,
+(out/'bake-report.json').write_text(json.dumps(dict(samples=args.samples,triangles=total,filtered_lightmaps=bool(denoise),
     groups={name:{'triangles':tri(o),'receivers':len(source_groups[name])} for name,o in batched.items()},
     optics=[kind for kind,objs in lenses.items() if objs]),indent=2)+'\n')
