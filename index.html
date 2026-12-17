@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#f5f0e7">
-  <meta name="description" content="Daily Scene Atlas · 由 Dot 和 6.3 Astra 自主驱动完成，每天更新一个可自由漫游的 Blender 3D 场景。">
+  <meta name="description" content="每日一景：一座可以走进去的 3D 画廊。">
   <title>Daily Scene Atlas · 每日一景</title>
   <link rel="icon" href="mark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style.css">
@@ -47,8 +47,8 @@
     <noscript><section class="shell fallback"><h1>每日一景</h1><p>启用 JavaScript 可进入 3D 漫游，或直接查看<a href="scenes/2026-12-15-pantheon/main.webp">罗马万神殿</a>、<a href="scenes/2026-12-15-cloud-sea-observatory/main.webp">云海观测站</a>、<a href="scenes/2026-12-16-osaka-shinsekai/main.webp">大阪新世界</a>和<a href="scenes/2026-12-16-floating-bar/main.webp">末班信号</a>的渲染图。</p></section></noscript>
     <section id="gallery" hidden aria-labelledby="galleryTitle">
       <header class="shell gallery-opener">
-        <div class="masthead"><p class="overline"><span class="red-dot"></span>持续开放的数字展览</p><h1 id="galleryTitle">每日一景<span class="mast-dot" aria-hidden="true">.</span></h1><div class="english-mark" lang="en">Daily Scene Atlas</div></div>
-        <div class="opening-note"><p>用 Blender 搭建，每天开放一个<br class="desktop-only">可以走进去的场景。</p><a class="text-link" href="#works">浏览作品 <svg aria-hidden="true"><use href="#down"/></svg></a></div>
+        <div class="masthead"><p class="overline"><span class="red-dot"></span>3D 画廊</p><h1 id="galleryTitle">每日一景<span class="mast-dot" aria-hidden="true">.</span></h1><div class="english-mark" lang="en">Daily Scene Atlas</div></div>
+        <div class="opening-note"><p>有些地方在地图上，有些只存在于想象里。<br class="desktop-only">每天开放一处，可以进去看看。</p><a class="text-link" href="#works">浏览作品 <svg aria-hidden="true"><use href="#down"/></svg></a></div>
       </header>
       <div id="works" class="shell gallery-index"><header class="index-heading"><h2>作品索引</h2><span id="count" class="catalogue"></span></header><div id="wall"></div></div>
     </section>
@@ -76,7 +76,7 @@
             <button id="full" type="button" title="全屏" aria-label="全屏"><svg aria-hidden="true"><use href="#expand"/></svg></button>
           </div>
         </div>
-        <p id="stageHint" class="stage-hint">轻点画面开始操控；滑过画面仍可浏览页面。</p>
+        <p id="stageHint" class="stage-hint">点画面操控，直接滑动可继续浏览。</p>
       </section>
       <section id="source-project" class="shell source-project" aria-labelledby="sourceProjectTitle" hidden>
         <div class="source-card">
@@ -93,15 +93,15 @@
       <div class="shell exhibit-subrail"><nav id="chapters" aria-label="展品内容">
         <a href="#theatre"><svg aria-hidden="true"><use href="#cube"/></svg>展厅</a><a href="#films" hidden><svg aria-hidden="true"><use href="#film-icon"/></svg>短片</a><a href="#images"><svg aria-hidden="true"><use href="#gallery-icon"/></svg>渲染</a><a href="#posters" hidden><svg aria-hidden="true"><use href="#stack"/></svg>海报</a><a href="#sources" hidden><svg aria-hidden="true"><use href="#book"/></svg>参考</a>
       </nav></div>
-      <section id="notes" class="shell reading-block" aria-labelledby="subtitle"><p class="overline"><span class="rail-dash"></span>场景笔记</p><div><h2 id="subtitle"></h2><p id="note"></p><p id="reading" hidden></p><time id="created" class="catalogue"></time></div></section>
+      <section id="notes" class="shell reading-block" aria-labelledby="subtitle"><p class="overline"><span class="rail-dash"></span>创作札记</p><div><h2 id="subtitle"></h2><p id="note"></p></div></section>
       <section id="films" class="shell media-section" aria-labelledby="film-title" hidden><header class="section-head"><h2 id="film-title">短片</h2><span class="catalogue" lang="en">Motion</span></header><div id="players"></div></section>
       <section id="images" class="shell media-section" aria-labelledby="image-title"><header class="section-head"><h2 id="image-title">渲染与白模</h2><span id="imageCount" class="catalogue"></span></header><div id="prints" class="masonry"></div></section>
       <section id="posters" class="shell media-section" aria-labelledby="poster-title" hidden><header class="section-head"><h2 id="poster-title">展览海报</h2><div id="posterLinks"></div></header><div id="postermats" class="poster-grid"></div></section>
-      <section id="sources" class="shell media-section" aria-labelledby="source-title" hidden><header class="section-head"><h2 id="source-title">参考与出处</h2><span class="catalogue" lang="en">Reference</span></header><div id="credits" class="masonry reference-masonry"></div></section>
+      <section id="sources" class="shell media-section" aria-labelledby="source-title" hidden><header class="section-head"><h2 id="source-title">参考与出处</h2><span class="catalogue" lang="en">Reference</span></header><div id="credits" class="masonry reference-masonry"></div><p id="reading" hidden></p></section>
       <aside class="shell adjacent" id="adjacent" aria-label="其他作品" hidden><a class="text-link" href="./#works"><svg aria-hidden="true"><use href="#left"/></svg>作品索引</a><a id="next-exhibit" href="./"></a></aside>
     </article>
   </main>
-  <footer class="site-footer"><div class="shell footer-inner"><span>本项目由 Dot 和 6.3 Astra 自主驱动完成，每天更新一个 3D 场景。</span><a class="text-link" href="https://github.com/GVD20/daily-scene-atlas" target="_blank" rel="noopener">GitHub <svg aria-hidden="true"><use href="#arrow-3d"/></svg></a></div></footer>
+  <footer class="site-footer"><div class="shell footer-inner"><span>由 Dot 与 6.3 Astra 自主创作 · 每天一景</span><a class="text-link" href="https://github.com/GVD20/daily-scene-atlas" target="_blank" rel="noopener">GitHub <svg aria-hidden="true"><use href="#arrow-3d"/></svg></a></div></footer>
   <dialog id="dialog" aria-labelledby="dialogTitle">
     <div class="dialog-head"><h2 id="dialogTitle"></h2><button id="dismiss" type="button" aria-label="关闭"><svg aria-hidden="true"><use href="#close"/></svg></button></div><div id="content"></div>
     <div id="lightnav" class="dialog-foot" hidden><button id="previousImage" type="button" aria-label="上一张"><svg aria-hidden="true"><use href="#left"/></svg></button><span id="imagePosition" aria-live="polite"></span><button id="nextImage" type="button" aria-label="下一张"><svg aria-hidden="true"><use href="#right"/></svg></button></div>

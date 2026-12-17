@@ -100,8 +100,7 @@ body:has(.immersive),body:has(dialog[open]){overflow:hidden}
 .reading-block>div{max-width:70ch}
 .reading-block h2,.section-head h2,.index-heading h2{font:650 clamp(28px,4.2vw,58px)/1.14 var(--serif);letter-spacing:-.05em}
 .reading-block #note{margin-top:20px;line-height:1.95;color:#383e32;font-size:clamp(15px,1.25vw,19px)}
-.reading-block #reading{margin-top:11px}
-.reading-block .catalogue{display:block;margin-top:22px}
+#reading{margin-top:18px}
 .media-section{padding-bottom:var(--space)}
 .section-head,.index-heading{display:flex;justify-content:space-between;align-items:baseline;gap:14px;border-top:1px solid var(--line);padding:17px 0 clamp(21px,3.4vw,38px)}
 .section-head h2,.index-heading h2{font-size:clamp(27px,3.4vw,48px)}

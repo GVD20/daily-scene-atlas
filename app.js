@@ -101,7 +101,7 @@ dialog.addEventListener('pointerup',e=>{
 function showHelp([heading,desktop,touch]){
   active=null;dialog.classList.remove('lightbox');$('lightnav').hidden=true;
   set('dialogTitle',heading);
-  content.replaceChildren(tag('p',desktop),tag('p',touch),tag('p','按 Esc 或点退出操控即可继续滚动页面。'));
+  content.replaceChildren(tag('p',desktop),tag('p',touch),tag('p','按 Esc 或点「退出操控」返回。'));
   showDialog($('tips'));
 }
 function mountAlbum(group,entries,dir,container){
@@ -180,7 +180,7 @@ function mountStage(item,dir){
     try{const viewer=await import('./viewer.js');await viewer.start(item,dir,showHelp);world.tabIndex=0}
     catch(e){
       console.warn('Atlas 3D fallback:',e);set('status','3D 不可用 · 静帧预览');
-      $('controls').hidden=true;$('status').hidden=false;stage.classList.remove('ready','controlling');world.tabIndex=-1;
+      $('controls').hidden=true;$('status').hidden=false;$('stageHint').hidden=true;stage.classList.remove('ready','controlling');world.tabIndex=-1;
     }
   }
   const observe=new IntersectionObserver(([e])=>{if(e.isIntersecting){observe.disconnect();start()}},{rootMargin:'100px 0px'});
@@ -213,7 +213,6 @@ async function mount(){
   set('issue','场景 '+pad(item.number));set('title',item.title);set('name',item.name);set('location',item.location);
   set('description',item.text);set('note',item.note);set('subtitle',item.subtitle);
   const day=tag('time',dateLabel(item));day.dateTime=item.created;$('date').replaceChildren(day);
-  set('created','创建于 '+dateLabel(item)+' '+item.created.slice(11,16)+' (UTC+8)');$('created').dateTime=item.created;
   if(item.reading){$('reading').hidden=false;$('reading').append(link(item.reading.text,item.reading.url))}
   mountSourceProject(item.blendSource);
   mountFilms(item.videos??[],dir);mountAlbum('images',item.stills,dir,$('prints'));set('imageCount',item.stills.length+' 幅');
@@ -221,7 +220,7 @@ async function mount(){
   chapter('posters',posters.length>0);
   if(posters.length)mountAlbum('posters',posters,dir,$('postermats'));
   if(item.posterPDF)$('posterLinks').append(link('打开双页 PDF',dir+item.posterPDF,'download'));
-  chapter('sources',item.references.length>0);
+  chapter('sources',item.references.length>0||!!item.reading);
   if(item.references.length)mountAlbum('sources',item.references,dir,$('credits'));
   mountStage(item,dir);
   if(slugs.length>1){

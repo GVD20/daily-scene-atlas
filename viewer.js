@@ -52,11 +52,11 @@ export async function start(item,dir,showHelp){
     angles=kind==='orbit'?null:new T.CatmullRomCurve3(spec.keys.map(a=>new T.Vector3(a[3],a[4],0)),true,'catmullrom',.42);
   }
   rig(item.camera);
-  const previewLabel='三维预览。点击画面或按 Enter、空格进入操控。未进入时可正常滚动页面。';
+  const previewLabel='三维预览。点击画面或按 Enter、空格进入操控。';
   canvas.setAttribute('aria-label',previewLabel);
-  const streetHelp=['街道视角','按住拖动环顾，滚轮调整视野；不会离开当前机位。','单指环顾，双指捏合缩放；点播放回到飞行路线。'];
+  const streetHelp=['街道视角','电脑：拖动环顾，滚轮调整视野。','手机：单指环顾，双指捏合。点播放继续飞行。'];
   const help=()=>street?streetHelp:bar?
-    [policy.help[0],policy.help[1]+(interior?' 门形图标返回甲板。':' 门形图标可切到吧台内。'),policy.help[2]]:
+    [policy.help[0],policy.help[1]+(interior?' 点门形图标返回甲板。':' 点门形图标进吧台。'),policy.help[2]]:
     policy.help;
   $('tips').onclick=()=>showHelp(help());
   const rad=Math.PI/180;

@@ -4,10 +4,10 @@
   "created": "2026-12-16T19:46:06+08:00",
   "title": "The Last Signal",
   "name": "末班信号",
-  "location": "Pacific coast · Fictional",
-  "subtitle": "浮在暮色里的最后一个信号站",
-  "text": "暮色落在深青色浮台上。红色航标灯、红木高窗和老式 CRT 还亮着，几张吧椅面向无人值守的吧台。",
-  "note": "一座虚构的西岸海上酒吧。浏览器展示真实模型：固定光照来自 Blender Cycles 烘焙，水面反射和玻璃高光随视角实时变化。点门形图标可切到吧台内环顾；点击画面才接管拖动。",
+  "location": "虚构的太平洋西岸",
+  "subtitle": "海上最后一盏灯",
+  "text": "要划一小段船，才能到这间浮在海上的酒吧。天快黑时，红色航标先露出来，再看见窗里那条暖黄的吧台。",
+  "note": "清晨靠窗的光很斜，杯口和划过木台面的亮线比招牌更惹眼。入夜后，把光留给浮台上的几处小东西：红色航标、瓶架，还有一台泛绿的显像管屏幕。看「杯中棱镜」时，不妨找一下玻璃厚边后那截弯掉的吧台。",
   "model": "scene.glb",
   "poster": "main.webp",
   "galleryAO": "white-ao.webp",
@@ -284,7 +284,7 @@
       "file": "short-film.mp4",
       "poster": "main.webp",
       "label": "《末班信号》短片",
-      "description": "12 秒的独立 Cycles 短片。上方的 3D 展厅仍可自由观看。",
+      "description": "镜头从浮台外的海面切进屋里，看看窗里那片暖光落在了哪里。",
       "width": 1280,
       "height": 720
     }
